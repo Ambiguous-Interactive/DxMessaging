@@ -34,6 +34,7 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
             new DxMessagingRegistrationInstaller().InstallBindings(builder);
             builder.RegisterType(typeof(ReflexReadmeService), Lifetime.Singleton, global::Reflex.Enums.Resolution.Lazy);
             Container container = builder.Build();
+            ContainerSceneOwner sceneOwner = null;
             MessageBus bus = container.Resolve<MessageBus>();
             ReflexReadmeService service = container.Resolve<ReflexReadmeService>();
             try
@@ -57,7 +58,8 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
                 Assert.That(scene.IsValid(), Is.True, "The fixture needs an owned scene.");
                 GameObject owner = new("Reflex README DI owner");
                 SceneManager.MoveGameObjectToScene(owner, scene);
-                owner.AddComponent<ContainerSceneOwner>().Bind(container);
+                sceneOwner = owner.AddComponent<ContainerSceneOwner>();
+                sceneOwner.Bind(container);
                 container = null;
                 yield return null;
 
@@ -73,6 +75,10 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
             }
             finally
             {
+                if (sceneOwner != null)
+                {
+                    Object.DestroyImmediate(sceneOwner.gameObject);
+                }
                 container?.Dispose();
             }
         }
