@@ -62,12 +62,17 @@ namespace DxMessaging.Tests.Editor.Allocations
             MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
             try
             {
+                Action<SimpleUntargetedMessage> untargetedHandler = NoOpUntargeted;
+                Action<SimpleTargetedMessage> targetedHandler = NoOpTargeted;
+                Action<SimpleBroadcastMessage> broadcastHandler = NoOpBroadcast;
+                Action<InstanceId, SimpleTargetedMessage> targetedWithoutTargetingHandler = NoOpTargetedWithoutTargeting;
+                Action<InstanceId, SimpleBroadcastMessage> broadcastWithoutSourceHandler = NoOpBroadcastWithoutSource;
                 token.Enable();
-                _ = token.RegisterUntargeted<SimpleUntargetedMessage>(NoOpUntargeted);
-                _ = token.RegisterTargeted<SimpleTargetedMessage>(Target, NoOpTargeted);
-                _ = token.RegisterBroadcast<SimpleBroadcastMessage>(Source, NoOpBroadcast);
-                _ = token.RegisterTargetedWithoutTargeting<SimpleTargetedMessage>(NoOpTargetedWithoutTargeting);
-                _ = token.RegisterBroadcastWithoutSource<SimpleBroadcastMessage>(NoOpBroadcastWithoutSource);
+                _ = token.RegisterUntargeted<SimpleUntargetedMessage>(untargetedHandler);
+                _ = token.RegisterTargeted<SimpleTargetedMessage>(Target, targetedHandler);
+                _ = token.RegisterBroadcast<SimpleBroadcastMessage>(Source, broadcastHandler);
+                _ = token.RegisterTargetedWithoutTargeting<SimpleTargetedMessage>(targetedWithoutTargetingHandler);
+                _ = token.RegisterBroadcastWithoutSource<SimpleBroadcastMessage>(broadcastWithoutSourceHandler);
 
                 SimpleUntargetedMessage untargeted = new SimpleUntargetedMessage();
                 SimpleTargetedMessage targeted = new SimpleTargetedMessage();
