@@ -1679,9 +1679,9 @@ namespace DxMessaging.Core.MessageBus
         /// <see cref="_dispatchPlanVersion"/> when it evicted a type or
         /// target slot, so those plans are stale here and all references are
         /// released; a no-op sweep leaves fresh plans intact and only clears
-        /// plans an earlier mutation had already invalidated. Returns 0 - plans are
-        /// derived caches, not occupied type slots, so they never count
-        /// toward TrimResult eviction totals.
+        /// plans an earlier mutation had already invalidated. Returns 0 -
+        /// plans are derived caches, not occupied type slots, so they never
+        /// count toward TrimResult eviction totals.
         /// </summary>
         private int SweepStaleDispatchPlans(MessageCache<DispatchPlan> plans)
         {
