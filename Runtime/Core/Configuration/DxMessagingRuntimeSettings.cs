@@ -127,10 +127,22 @@ namespace DxMessaging.Core.Configuration
         public static event Action<DxMessagingRuntimeSettings> SettingsChanged;
 
         /// <summary>
+        /// Package-owned settings notification. Kept separate from the public event so the
+        /// domain-reload-off reset can clear consumer subscribers without detaching the live
+        /// buses that must keep receiving settings and sweep updates.
+        /// </summary>
+        internal static event Action<DxMessagingRuntimeSettings> RuntimeSettingsChanged;
+
+        /// <summary>
         /// Notifies live buses after settings validation.
         /// </summary>
         internal static void RaiseSettingsChanged(DxMessagingRuntimeSettings settings)
         {
+            /*
+                Update live buses first. Consumer subscribers then read the already-applied
+                sweep settings, and a consumer exception cannot leave the buses stale.
+            */
+            RuntimeSettingsChanged?.Invoke(settings);
             SettingsChanged?.Invoke(settings);
         }
 

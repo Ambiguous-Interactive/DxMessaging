@@ -887,6 +887,64 @@ namespace DxMessaging.Tests.Editor.Contract
             }
         }
 
+        // Domain-reload-off play transitions must not detach the live bus registry.
+        [Test]
+        public void DomainReloadResetKeepsLiveBusesRegisteredForSettingsAndIdleSweeps()
+        {
+            MessageBus bus = MessageBus.CreateForInternalUse(new ManualClock());
+            DxMessagingRuntimeSettings settings = ScriptableObject.CreateInstance<DxMessagingRuntimeSettings>();
+            FieldInfo settingsChanged = typeof(DxMessagingRuntimeSettings).GetField("SettingsChanged", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.IsNotNull(settingsChanged, "DxMessagingRuntimeSettings must retain its public settings event.");
+            object savedPublicSubscribers = settingsChanged.GetValue(null);
+            try
+            {
+                settings._idleEvictionSeconds = 11f;
+                settings._evictionTickIntervalSeconds = 2.5f;
+                settings._evictionEnabled = false;
+                settings._bufferMaxDistinctEntries = 128;
+                settings._bufferUseLruEviction = false;
+
+                MethodInfo reset = typeof(MessageBus).GetMethod("ResetIdleSweepRegistry", BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.IsNotNull(reset, "MessageBus must retain the subsystem-registration reset hook.");
+                reset.Invoke(null, null);
+                MethodInfo clearSubscribers = typeof(DxMessagingRuntimeSettings).GetMethod("ClearSubscribersOnLoad", BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.IsNotNull(clearSubscribers, "DxMessagingRuntimeSettings must retain its subsystem-registration subscriber reset.");
+                clearSubscribers.Invoke(null, null);
+
+                bool busRegistered = false;
+                foreach (object entry in (System.Collections.IEnumerable)MessageBusInspection.ReadField(typeof(MessageBus), "IdleSweepBuses"))
+                {
+                    if (((WeakReference<MessageBus>)entry).TryGetTarget(out MessageBus liveBus) && ReferenceEquals(liveBus, bus))
+                    {
+                        busRegistered = true;
+                        break;
+                    }
+                }
+                Assert.IsTrue(busRegistered, "The bus created before the domain-reload-off play transition must stay registered for PlayerLoop sweeps.");
+
+                DxMessagingRuntimeSettings.RaiseSettingsChanged(settings);
+
+                Assert.AreEqual(11L, ReadLongField(bus, "_idleEvictionTicks"), "The pre-existing bus must receive settings changes after the subsystem reset.");
+                Assert.AreEqual(2.5d, ReadDoubleField(bus, "_evictionTickIntervalSeconds"));
+                Assert.IsFalse(ReadBoolField(bus, "_idleEvictionEnabled"));
+                Assert.AreEqual(128, DxPools.ObjectLists.MaxRetained);
+                Assert.IsFalse(DxPools.ObjectLists.UseLru);
+            }
+            finally
+            {
+                try
+                {
+                    RuntimeSettingsFixture.Reset();
+                    DxMessagingRuntimeSettings.RaiseSettingsChanged(DxMessagingRuntimeSettingsProvider.Current);
+                }
+                finally
+                {
+                    settingsChanged.SetValue(null, savedPublicSubscribers);
+                    UnityEngine.Object.DestroyImmediate(settings);
+                }
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void FixtureSettingsScopesRestoreNearestActiveSettings(bool disposeOuterFirst)
