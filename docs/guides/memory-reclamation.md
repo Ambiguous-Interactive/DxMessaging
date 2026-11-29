@@ -124,6 +124,10 @@ counter-age budget. Emit, register and deregister operations advance the counter
 default budget of 30, the 31st subsequent tick makes an untouched empty slot eligible. The bus tracks per-slot dirty state by stamping touched slots with an internal tick counter,
 then revisits only the types, targets, interceptors, and handlers that have changed since the previous sweep.
 
+A sweep that evicts nothing does not invalidate otherwise-valid dispatch plans. Plans that an earlier registration mutation already invalidated remain stale and are cleared, so
+they re-plan as they would have without the sweep. A sweep that evicts a type or target slot invalidates every cached message type on that bus through the shared plan stamp, and
+those plans re-plan on their next emission. A periodic idle tick that reclaims nothing therefore adds no re-plan and cannot introduce allocation on the next emission.
+
 On non-Unity hosts the tick counter only advances on bus activity, so an inactive bus does not age out empty slots just because wall time passes. Nonforced `Trim` checks the
 current age without advancing it. Continue bus activity to age slots, or call `Trim(force: true)` on the bus's owning thread outside dispatch for deterministic reclamation. The
 message bus does not support concurrent access.

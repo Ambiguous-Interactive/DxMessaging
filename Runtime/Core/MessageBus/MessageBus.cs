@@ -1649,9 +1649,11 @@ namespace DxMessaging.Core.MessageBus
         /// <item>RegisterGlobalAcceptAll - register + deregister closure.</item>
         /// <item>RegisterUntargetedInterceptor / RegisterTargetedInterceptor /
         /// RegisterBroadcastInterceptor - register + deregister closures.</item>
-        /// <item>Sweep - once at entry (covers every eviction path:
-        /// scalar/context/interceptor slot eviction, context-map removal,
-        /// global slot reset, typed-handler slot sweeps, Trim, idle sweeps).</item>
+        /// <item>Sweep - only when it evicted at least one type or target
+        /// slot (scalar/context/interceptor slot eviction, context-map
+        /// removal, context-target removal, global slot reset,
+        /// typed-handler slot sweeps). A sweep that evicts nothing leaves
+        /// every plan valid and does not force a re-plan.</item>
         /// <item>ResetState - with the sink clears (also clears the plan
         /// caches themselves).</item>
         /// <item>ApplyRuntimeSettings - runtime settings hot reload
@@ -1674,10 +1676,12 @@ namespace DxMessaging.Core.MessageBus
         /// Sweep-registry hook for the plan caches: drops cached sink
         /// references from every stale plan so swept/evicted sink slots are
         /// not kept reachable. <see cref="Sweep"/> bumps
-        /// <see cref="_dispatchPlanVersion"/> before the registry rows run,
-        /// so every plan is stale here and all references are released.
-        /// Returns 0 - plans are derived caches, not occupied type slots, so
-        /// they never count toward TrimResult eviction totals.
+        /// <see cref="_dispatchPlanVersion"/> when it evicted a type or
+        /// target slot, so those plans are stale here and all references are
+        /// released; a no-op sweep leaves fresh plans intact and only clears
+        /// plans an earlier mutation had already invalidated. Returns 0 -
+        /// plans are derived caches, not occupied type slots, so they never
+        /// count toward TrimResult eviction totals.
         /// </summary>
         private int SweepStaleDispatchPlans(MessageCache<DispatchPlan> plans)
         {
@@ -1726,12 +1730,6 @@ namespace DxMessaging.Core.MessageBus
 
         internal TrimResult Sweep(bool force)
         {
-            /*
-                Any eviction below can remove a sink slot a DispatchPlan has
-                cached; bump first so the plan rows at the end of this method
-                (and the next emission of any type) see every plan as stale.
-            */
-            InvalidateDispatchPlans();
             int typeSlotsEvicted = SweepableTypeCacheRegistry[0](this, force);
             _lastContextTypeSlotsEvicted = 0;
             int targetSlotsEvicted = SweepableTypeCacheRegistry[1](this, force);
@@ -1742,9 +1740,27 @@ namespace DxMessaging.Core.MessageBus
             typeSlotsEvicted += SweepGlobalSlot(force);
             typeSlotsEvicted += SweepDirtyTypedHandlerSlots(force);
             /*
+                Only an eviction can invalidate a DispatchPlan's cached sink
+                reference or fast-path verdict. A sweep that evicts nothing
+                (the common idle tick) must leave plans and their cached
+                routes valid, or every message type re-plans - and any
+                allocating refresh path allocates - after each no-op tick.
+                Target-slot eviction also counts: a plan holds the
+                context-keyed map for its type, so invalidating there keeps
+                reclamation independent of which map entries a plan can
+                still reach.
+            */
+            if (0 < typeSlotsEvicted || 0 < targetSlotsEvicted)
+            {
+                InvalidateDispatchPlans();
+            }
+            /*
                 Plan rows: release cached sink references AFTER the eviction
                 rows above so anything they evicted is dereferenced within the
-                same sweep. Always returns 0 (derived caches, not type slots).
+                same sweep. A fresh-plan no-op sweep skips every plan; plans
+                already invalidated by an earlier mutation are still cleared
+                here so they do not retain superseded sink slots. Always
+                returns 0 (derived caches, not type slots).
             */
             _ = SweepableTypeCacheRegistry[5](this, force);
             _ = SweepableTypeCacheRegistry[6](this, force);

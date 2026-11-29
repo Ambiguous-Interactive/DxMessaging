@@ -38,7 +38,7 @@
     "dxBus": {
       "origin": "repository",
       "path": "Runtime/Core/MessageBus/MessageBus.cs",
-      "sha256": "d677fb0d990376594a71413762d462476847eb37c0261d0aadad03a388d86ad5"
+      "sha256": "c19597e2fea4367069250956a21387b955550143e4b63a60b746c245e8ba6c2e"
     },
     "dxInterface": {
       "origin": "repository",
@@ -68,7 +68,7 @@
     "dxSettings": {
       "origin": "repository",
       "path": "Runtime/Core/Configuration/DxMessagingRuntimeSettings.cs",
-      "sha256": "6fcf7a0d1d7e6d94510cdc269bbf6f63581cde221931cdca7d23617ccffcd930"
+      "sha256": "3b9251d0fe6ad676374e60b891df62390fc641b15a1ead88ea421522ccb605cf"
     },
     "reentrantTests": {
       "origin": "repository",

@@ -61,6 +61,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Keep dispatch plans valid when an idle sweep evicts nothing, so a periodic sweep that reclaims no slot no longer forces every message type to re-plan on its next emission or
+  introduce allocation in that frame ([#860](https://github.com/Ambiguous-Interactive/DxMessaging/issues/860)).
 - Fix Flow Graph compilation on early Unity 2021.3 patches ([#575](https://github.com/Ambiguous-Interactive/DxMessaging/issues/575)).
 - Resolve message source links in the Flow Graph and Message Monitor against currently loaded assemblies in Unity 6.6
   ([#813](https://github.com/Ambiguous-Interactive/DxMessaging/issues/813)).
