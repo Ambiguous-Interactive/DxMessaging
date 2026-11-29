@@ -905,15 +905,16 @@ namespace DxMessaging.Tests.Editor.Contract
                 Assert.IsNotNull(reset, "MessageBus must retain the subsystem-registration reset hook.");
                 reset.Invoke(null, null);
 
-                int liveBuses = 0;
+                bool busRegistered = false;
                 foreach (object entry in (System.Collections.IEnumerable)MessageBusInspection.ReadField(typeof(MessageBus), "IdleSweepBuses"))
                 {
-                    if (((WeakReference<MessageBus>)entry).TryGetTarget(out _))
+                    if (((WeakReference<MessageBus>)entry).TryGetTarget(out MessageBus liveBus) && ReferenceEquals(liveBus, bus))
                     {
-                        ++liveBuses;
+                        busRegistered = true;
+                        break;
                     }
                 }
-                Assert.Greater(liveBuses, 0, "A bus created before the domain-reload-off play transition must stay registered for PlayerLoop sweeps.");
+                Assert.IsTrue(busRegistered, "The bus created before the domain-reload-off play transition must stay registered for PlayerLoop sweeps.");
 
                 DxMessagingRuntimeSettings.RaiseSettingsChanged(settings);
 

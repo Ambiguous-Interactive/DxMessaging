@@ -138,8 +138,12 @@ namespace DxMessaging.Core.Configuration
         /// </summary>
         internal static void RaiseSettingsChanged(DxMessagingRuntimeSettings settings)
         {
-            SettingsChanged?.Invoke(settings);
+            /*
+                Update live buses first. Consumer subscribers then read the already-applied
+                sweep settings, and a consumer exception cannot leave the buses stale.
+            */
             RuntimeSettingsChanged?.Invoke(settings);
+            SettingsChanged?.Invoke(settings);
         }
 
         internal void MarkAsFallbackInstance()
