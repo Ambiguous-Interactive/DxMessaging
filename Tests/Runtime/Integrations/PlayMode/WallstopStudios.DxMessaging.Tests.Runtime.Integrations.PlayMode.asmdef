@@ -10,19 +10,12 @@
     "Reflex"
   ],
   "includePlatforms": [],
-  "excludePlatforms": [
-    "Standalone"
-  ],
+  "excludePlatforms": ["Standalone"],
   "allowUnsafeCode": false,
   "overrideReferences": true,
-  "precompiledReferences": [
-    "nunit.framework.dll"
-  ],
+  "precompiledReferences": ["nunit.framework.dll"],
   "autoReferenced": true,
-  "defineConstraints": [
-    "UNITY_INCLUDE_TESTS",
-    "REFLEX_PRESENT"
-  ],
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "REFLEX_PRESENT"],
   "versionDefines": [
     {
       "name": "com.gustavopsantos.reflex",
