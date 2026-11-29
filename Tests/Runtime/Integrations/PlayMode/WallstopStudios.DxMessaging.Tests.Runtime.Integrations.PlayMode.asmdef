@@ -5,6 +5,7 @@
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "WallstopStudios.DxMessaging",
+    "WallstopStudios.DxMessaging.Attributes",
     "WallstopStudios.DxMessaging.Tests.Runtime",
     "WallstopStudios.DxMessaging.Reflex",
     "Reflex"
