@@ -105,6 +105,17 @@ namespace DxMessaging.Tests.Editor.Allocations
                 }
 
                 /*
+                    The delivery assertions must describe the measured window,
+                    not warm-up. Reset outside the allocation window.
+                */
+                untargetedCalls = 0;
+                targetedCalls = 0;
+                broadcastCalls = 0;
+                gameObjectBroadcastCalls = 0;
+                targetedWithoutTargetingCalls = 0;
+                broadcastWithoutSourceCalls = 0;
+
+                /*
                     The no-op trim is the per-attempt precondition, not part of
                     the measured region: issue #860 measured the allocation on
                     the emissions AFTER the trim, and this isolates that path.
