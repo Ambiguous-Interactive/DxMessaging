@@ -301,8 +301,10 @@ namespace DxMessaging.Tests.Editor
             using IDisposable registry = MessageBusInspection.IsolateIdleSweepRegistryForBenchmark();
             using IDisposable contextPool = MessageBusInspection.IsolateContextMapPoolForBenchmark();
             using EditorStaticFieldScope busSubscription = new(typeof(MessageBus), "RuntimeSettingsSubscribed");
+            using EditorStaticFieldScope runtimeSubscription = new(typeof(DxMessagingRuntimeSettings), "RuntimeSettingsChanged");
             using EditorStaticFieldScope provider = new(typeof(DxMessagingRuntimeSettingsProvider), "_cached");
             busSubscription.Set("RuntimeSettingsSubscribed", false);
+            runtimeSubscription.Set("RuntimeSettingsChanged", null);
             try
             {
                 DxMessagingRuntimeSettings settings = CreateSettings();

@@ -904,6 +904,9 @@ namespace DxMessaging.Tests.Editor.Contract
                 MethodInfo reset = typeof(MessageBus).GetMethod("ResetIdleSweepRegistry", BindingFlags.Static | BindingFlags.NonPublic);
                 Assert.IsNotNull(reset, "MessageBus must retain the subsystem-registration reset hook.");
                 reset.Invoke(null, null);
+                MethodInfo clearSubscribers = typeof(DxMessagingRuntimeSettings).GetMethod("ClearSubscribersOnLoad", BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.IsNotNull(clearSubscribers, "DxMessagingRuntimeSettings must retain its subsystem-registration subscriber reset.");
+                clearSubscribers.Invoke(null, null);
 
                 bool busRegistered = false;
                 foreach (object entry in (System.Collections.IEnumerable)MessageBusInspection.ReadField(typeof(MessageBus), "IdleSweepBuses"))
