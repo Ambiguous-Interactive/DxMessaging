@@ -5,10 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const {
-  defaultIncludeAssemblies,
-  resolveTestAssemblySelection
-} = require("../unity/lib/asmdef-discovery");
+const { defaultIncludeAssemblies, resolveTestAssemblySelection } = require("../unity/lib/asmdef-discovery");
 
 const root = path.resolve(__dirname, "../..");
 const prefix = "WallstopStudios.DxMessaging.Tests.";
@@ -48,7 +45,7 @@ for (const row of [
   ...["playmode", "standalone"].map((target) => ({
     name: target,
     options: { target, includeIntegrations: true },
-    suffixes: ["Runtime"],
+    suffixes: target === "playmode" ? ["Runtime", "Runtime.Integrations.PlayMode"] : ["Runtime"],
     excluded: false
   })),
   {
@@ -68,10 +65,7 @@ for (const row of [
 }
 for (const target of ["playmode", "standalone"]) {
   test("explicit transport refuses " + target, () => {
-    assert.throws(
-      () => defaultIncludeAssemblies(root, { target, includeTransportControls: true }),
-      /Transport controls require the EditMode target/
-    );
+    assert.throws(() => defaultIncludeAssemblies(root, { target, includeTransportControls: true }), /Transport controls require the EditMode target/);
   });
 }
 test("explicit transport refuses an absent fixture", () => {
@@ -86,10 +80,7 @@ test("explicit transport refuses an absent fixture", () => {
   }
 });
 test("transport selection refuses missing or mismatched host dependencies", () => {
-  assert.throws(
-    () => defaultIncludeAssemblies(root, { includeTransportControls: true }),
-    /resolved Pipeline package path/
-  );
+  assert.throws(() => defaultIncludeAssemblies(root, { includeTransportControls: true }), /resolved Pipeline package path/);
   assert.throws(
     () =>
       defaultIncludeAssemblies(root, {
@@ -102,17 +93,9 @@ test("transport selection refuses missing or mismatched host dependencies", () =
   const manifestPath = path.join(dependencyPath, "package.json");
   const original = fs.readFileSync(manifestPath, "utf8");
   try {
-    for (const override of [
-      { name: "other.pipeline" },
-      { version: "0.8.1" },
-      { repository: { revision: "different-source" } }
-    ]) {
+    for (const override of [{ name: "other.pipeline" }, { version: "0.8.1" }, { repository: { revision: "different-source" } }]) {
       fs.writeFileSync(manifestPath, JSON.stringify({ ...JSON.parse(original), ...override }));
-      assert.throws(
-        () => defaultIncludeAssemblies(root, { includeTransportControls: true, ...admitted }),
-        /admitted Unity/,
-        JSON.stringify(override)
-      );
+      assert.throws(() => defaultIncludeAssemblies(root, { includeTransportControls: true, ...admitted }), /admitted Unity/, JSON.stringify(override));
     }
   } finally {
     fs.writeFileSync(manifestPath, original);

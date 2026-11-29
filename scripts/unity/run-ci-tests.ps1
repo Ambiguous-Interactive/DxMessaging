@@ -1360,8 +1360,9 @@ function New-ManifestJson {
     }
 
     # Comparison legs install the benchmark dependencies and their required Unity
-    # modules. EditMode correctness legs install the three optional DI providers so
-    # the copied conditional sample bodies compile against real pinned packages.
+    # modules. EditMode and PlayMode correctness legs install the three optional DI
+    # providers so the copied sample bodies and the provider PlayMode fixtures
+    # compile against real pinned packages.
     # Both sets come from the single source .github/comparison-packages.json.
     if ($IncludeComparisons -or $IncludeIntegrations) {
         if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
@@ -4291,7 +4292,7 @@ function Initialize-EphemeralProject {
             "with a DirectoryNotFoundException before any test ran. Shorten the project path (see issue #357).")
     }
 
-    $includeIntegrations = $Mode -in @('editmode', 'webgl')
+    $includeIntegrations = $Mode -in @('editmode', 'playmode', 'webgl')
     $isShippingFidelity = $Mode -eq 'shipping'
     New-Item -ItemType Directory -Force -Path $project | Out-Null
     Write-ProjectOwnershipMarker -ProjectPath $project

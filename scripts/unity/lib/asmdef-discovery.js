@@ -10,15 +10,10 @@ const PERF_NAME_REGEX = /(?:Benchmarks|Allocations)/;
 const COMPARISON_NAME_REGEX = /(?:Comparisons)/;
 const TRANSPORT_NAME_REGEX = /\.PipelineTransportResearch$/;
 const INTEGRATION_NAME_REGEX = /(?:VContainer|Zenject|Reflex)/;
+const PLAY_MODE_INTEGRATION_SUFFIX = ".PlayMode";
 
 const DXMESSAGING_ASSEMBLY_PREFIX = "WallstopStudios.DxMessaging.";
-const STANDALONE_PLATFORM_NAMES = new Set([
-  "Standalone",
-  "WindowsStandalone32",
-  "WindowsStandalone64",
-  "LinuxStandalone64",
-  "OSXStandalone"
-]);
+const STANDALONE_PLATFORM_NAMES = new Set(["Standalone", "WindowsStandalone32", "WindowsStandalone64", "LinuxStandalone64", "OSXStandalone"]);
 
 function isDxMessagingOwnedAssembly(name) {
   return typeof name === "string" && name.startsWith(DXMESSAGING_ASSEMBLY_PREFIX);
@@ -87,10 +82,7 @@ function enumerateTestAsmdefs(repoRoot) {
 
   const entries = asmdefPaths.map((asmdefPath) => {
     const definition = JSON.parse(fs.readFileSync(asmdefPath, "utf8"));
-    const name =
-      typeof definition.name === "string" && definition.name.length
-        ? definition.name
-        : path.basename(asmdefPath, ".asmdef");
+    const name = typeof definition.name === "string" && definition.name.length ? definition.name : path.basename(asmdefPath, ".asmdef");
     const classification = classifyAsmdef(name);
     return {
       name,
@@ -99,12 +91,8 @@ function enumerateTestAsmdefs(repoRoot) {
       isComparison: classification === "comparison",
       isInteg: classification === "integration",
       isTransport: classification === "transport",
-      includePlatforms: Array.isArray(definition.includePlatforms)
-        ? definition.includePlatforms
-        : [],
-      excludePlatforms: Array.isArray(definition.excludePlatforms)
-        ? definition.excludePlatforms
-        : [],
+      includePlatforms: Array.isArray(definition.includePlatforms) ? definition.includePlatforms : [],
+      excludePlatforms: Array.isArray(definition.excludePlatforms) ? definition.excludePlatforms : [],
       isForeign: !isDxMessagingOwnedAssembly(name)
     };
   });
@@ -128,36 +116,32 @@ function resolveTestAssemblySelection(repoRoot, options) {
     if (typeof opts.transportPackagePath !== "string" || !opts.transportPackagePath) {
       throw new Error("Transport controls require the resolved Pipeline package path.");
     }
-    const dependency = JSON.parse(
-      fs.readFileSync(path.join(opts.transportPackagePath, "package.json"), "utf8")
-    );
+    const dependency = JSON.parse(fs.readFileSync(path.join(opts.transportPackagePath, "package.json"), "utf8"));
     if (
       opts.unityVersion !== "6000.4.6f1" ||
       dependency.name !== "com.unity.pipeline" ||
       dependency.version !== "0.8.0-exp.1" ||
       dependency.repository?.revision !== "dde7080264d32a1091171d4b358351279fa10ddb"
     ) {
-      throw new Error(
-        "Transport controls require the admitted Unity 6000.4.6f1 / Pipeline 0.8.0-exp.1 host."
-      );
+      throw new Error("Transport controls require the admitted Unity 6000.4.6f1 / Pipeline 0.8.0-exp.1 host.");
     }
   }
   const entries = enumerateTestAsmdefs(repoRoot).filter(
     (entry) =>
       !entry.isForeign &&
+      // Provider lifecycle fixtures are PlayMode-only; their UnityTest coroutines
+      // cannot execute in EditMode even though the assembly compiles there.
+      (target === "playmode" || !entry.name.endsWith(PLAY_MODE_INTEGRATION_SUFFIX)) &&
       isAsmdefCompatibleWithTarget(entry.includePlatforms, entry.excludePlatforms, target)
   );
   const transport = entries.filter((entry) => entry.isTransport).map((entry) => entry.name);
   if (includeTransportControls && transport.length === 0) {
-    throw new Error(
-      "Transport controls were requested but no compatible owned transport assembly exists."
-    );
+    throw new Error("Transport controls were requested but no compatible owned transport assembly exists.");
   }
   const assemblies = entries
     .filter((entry) => {
       // The floor SDK assembly has a separate dependency and native qualification lane.
-      if (entry.name.endsWith(".NativeCollectionsResearch"))
-        return opts.includeNativeCollectionsResearch === true;
+      if (entry.name.endsWith(".NativeCollectionsResearch")) return opts.includeNativeCollectionsResearch === true;
       if (entry.isPerf) {
         return includePerf;
       }
