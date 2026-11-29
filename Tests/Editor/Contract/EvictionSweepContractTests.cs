@@ -304,6 +304,87 @@ namespace DxMessaging.Tests.Editor.Contract
         }
 
         [Test]
+        public void NoOpSweepKeepsDispatchPlansAndCachedRoutesValid()
+        {
+            MessageBus bus = MessageBus.CreateForInternalUse(new ManualClock(), idleEvictionTicks: 30, idleEvictionEnabled: false, trimApiEnabled: true);
+            MessageHandler handler = new MessageHandler(HandlerOwner, bus) { active = true };
+            try
+            {
+                int calls = 0;
+                Action<ProbeMessage> callback = _ => calls++;
+                _ = handler.RegisterUntargetedMessageHandler(callback, callback, priority: 17, messageBus: bus);
+                ProbeMessage message = new ProbeMessage();
+                bus.UntargetedBroadcast(ref message);
+                Assert.AreEqual(1, calls, "The warm emission must reach the registered handler.");
+
+                object plan = ReadFirstPlan(bus, "_untargetedDispatchPlans");
+                FieldInfo entriesField = plan.GetType().GetField("handleEntries", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                Assert.IsNotNull(entriesField, "The untargeted plan must expose its borrowed entry-array field.");
+                object cachedRoute = entriesField.GetValue(plan);
+                Assert.IsNotNull(cachedRoute, "The warm emission must publish the borrowed route.");
+
+                long versionBefore = ReadLongField(bus, "_dispatchPlanVersion");
+                IMessageBus.TrimResult result = bus.Trim(force: false);
+
+                Assert.AreEqual(0, result.TypeSlotsEvicted, "A sweep with no idle empty slot must evict no type slot.");
+                Assert.AreEqual(0, result.TargetSlotsEvicted, "A sweep with no idle empty target must evict no target slot.");
+                Assert.Greater(bus.OccupiedTypeSlots, 0, "The live registration must keep its type slot.");
+                Assert.AreEqual(
+                    versionBefore,
+                    ReadLongField(bus, "_dispatchPlanVersion"),
+                    "A sweep that evicts nothing must not invalidate dispatch plans: every type would otherwise re-plan after each idle tick."
+                );
+                Assert.AreSame(cachedRoute, entriesField.GetValue(plan), "A no-op sweep must keep the untargeted plan's cached route borrowed.");
+
+                bus.UntargetedBroadcast(ref message);
+
+                Assert.AreEqual(2, calls, "The plan must still dispatch after a no-op sweep.");
+                Assert.AreSame(cachedRoute, entriesField.GetValue(plan), "The post-sweep emission must reuse the still-valid cached route.");
+            }
+            finally
+            {
+                handler.active = false;
+            }
+        }
+
+        [Test]
+        public void SweepThatEvictsStillInvalidatesDispatchPlans()
+        {
+            MessageBus bus = MessageBus.CreateForInternalUse(new ManualClock(), idleEvictionTicks: 0, trimApiEnabled: true);
+            MessageHandler handler = new MessageHandler(HandlerOwner, bus) { active = true };
+            try
+            {
+                Action<ProbeMessage> callback = _ => { };
+                Action deregistration = (handler.RegisterUntargetedMessageHandler(callback, callback, priority: 17, messageBus: bus)).AsAction();
+                ProbeMessage message = new ProbeMessage();
+                bus.UntargetedBroadcast(ref message);
+
+                object plan = ReadFirstPlan(bus, "_untargetedDispatchPlans");
+                FieldInfo entriesField = plan.GetType().GetField("handleEntries", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                Assert.IsNotNull(entriesField, "The untargeted plan must expose its borrowed entry-array field.");
+                Assert.IsNotNull(entriesField.GetValue(plan), "The warm emission must publish the borrowed route.");
+                long versionBefore = ReadLongField(bus, "_dispatchPlanVersion");
+
+                deregistration();
+                OtherProbeMessage other = new OtherProbeMessage();
+                bus.UntargetedBroadcast(ref other);
+                IMessageBus.TrimResult result = bus.Trim(force: false);
+
+                Assert.GreaterOrEqual(result.TypeSlotsEvicted, 1, "The idle empty type slot must be reclaimed.");
+                Assert.Greater(
+                    ReadLongField(bus, "_dispatchPlanVersion"),
+                    versionBefore,
+                    "A sweep that evicted a type slot must invalidate dispatch plans so no plan retains the evicted sink."
+                );
+                Assert.IsNull(entriesField.GetValue(plan), "The evicting sweep must drop the stale borrowed route.");
+            }
+            finally
+            {
+                handler.active = false;
+            }
+        }
+
+        [Test]
         public void ForceSweepPreservesActiveTypedRegistration()
         {
             MessageBus bus = MessageBus.CreateForInternalUse(new ManualClock(), idleEvictionTicks: 0);
@@ -1115,6 +1196,22 @@ namespace DxMessaging.Tests.Editor.Contract
             object value = field.GetValue(owner);
             Assert.IsNotNull(value, owner.GetType().Name + "." + name + " must be non-null.");
             return (Array)value;
+        }
+
+        private static object ReadFirstPlan(MessageBus bus, string fieldName)
+        {
+            FieldInfo plansField = typeof(MessageBus).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(plansField, "MessageBus must declare plan cache '" + fieldName + "'.");
+            object plans = plansField.GetValue(bus);
+            Assert.IsNotNull(plans, "MessageBus." + fieldName + " must be non-null.");
+            foreach (object plan in (System.Collections.IEnumerable)plans)
+            {
+                Assert.IsNotNull(plan, "The plan cache must not contain null entries.");
+                return plan;
+            }
+
+            Assert.Fail("The warm emission must create at least one plan in " + fieldName + ".");
+            return null;
         }
 
         private static double ReadDoubleField(MessageBus bus, string name)

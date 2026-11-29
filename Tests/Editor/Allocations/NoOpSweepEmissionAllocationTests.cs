@@ -1,0 +1,136 @@
+#if UNITY_2021_3_OR_NEWER
+namespace DxMessaging.Tests.Editor.Allocations
+{
+    using System;
+    using DxMessaging.Core;
+    using DxMessaging.Core.Diagnostics;
+    using DxMessaging.Core.Extensions;
+    using DxMessaging.Core.MessageBus;
+    using DxMessaging.Core.Pooling;
+    using DxMessaging.Tests.Runtime;
+    using DxMessaging.Tests.Runtime.Scripts.Messages;
+    using NUnit.Framework;
+
+    /// <summary>
+    /// Guards the sweep/emit handoff reported in issue #860: a default-settings
+    /// idle sweep that evicts nothing must not make the next frame allocate.
+    /// The window contains the real per-frame shape for a game that emits every
+    /// dispatch kind: one no-op <see cref="IMessageBus.Trim"/> followed by
+    /// untargeted, targeted, broadcast, targeted-without-targeting and
+    /// broadcast-without-source emissions. A plan invalidation caused by the
+    /// no-op sweep would force every type through its re-plan path inside this
+    /// window, so this also protects the allocation claim while the separate
+    /// deterministic contract test pins the plan-version invariant.
+    /// </summary>
+    [Category("Allocation")]
+    public sealed class NoOpSweepEmissionAllocationTests
+    {
+        private static readonly InstanceId Target = new InstanceId(0x8600_0001);
+        private static readonly InstanceId Source = new InstanceId(0x8600_0002);
+        private static readonly InstanceId HandlerOwner = new InstanceId(0x8600_0003);
+
+        private DiagnosticsScope _diagnosticsScope;
+        private Action<LogLevel, string> _savedLogFunction;
+
+        [SetUp]
+        public void ForceDiagnosticsOff()
+        {
+            _diagnosticsScope = new DiagnosticsScope(diagnosticsTargets: DiagnosticsTarget.Off);
+            _savedLogFunction = MessagingDebug.LogFunction;
+            MessagingDebug.LogFunction = null;
+        }
+
+        [TearDown]
+        public void RestoreDiagnosticsState()
+        {
+            _diagnosticsScope?.Dispose();
+            _diagnosticsScope = null;
+            MessagingDebug.LogFunction = _savedLogFunction;
+        }
+
+        [Test]
+        public void NoOpSweepKeepsEveryDispatchKindAllocationFree()
+        {
+            MessageBus bus = MessageBus.CreateForInternalUse(
+                StopwatchClock.Instance,
+                idleEvictionTicks: 30,
+                evictionTickIntervalSeconds: double.PositiveInfinity,
+                idleEvictionEnabled: false,
+                trimApiEnabled: true
+            );
+            MessageHandler handler = new MessageHandler(HandlerOwner, bus) { active = true };
+            MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
+            try
+            {
+                token.Enable();
+                _ = token.RegisterUntargeted<SimpleUntargetedMessage>(NoOpUntargeted);
+                _ = token.RegisterTargeted<SimpleTargetedMessage>(Target, NoOpTargeted);
+                _ = token.RegisterBroadcast<SimpleBroadcastMessage>(Source, NoOpBroadcast);
+                _ = token.RegisterTargetedWithoutTargeting<SimpleTargetedMessage>(NoOpTargetedWithoutTargeting);
+                _ = token.RegisterBroadcastWithoutSource<SimpleBroadcastMessage>(NoOpBroadcastWithoutSource);
+
+                SimpleUntargetedMessage untargeted = new SimpleUntargetedMessage();
+                SimpleTargetedMessage targeted = new SimpleTargetedMessage();
+                SimpleBroadcastMessage broadcast = new SimpleBroadcastMessage();
+                InstanceId target = Target;
+                InstanceId source = Source;
+
+                /*
+                    Warm every dispatch kind and the trim path before measuring
+                    so first-use JIT, generic-static initialization and pool
+                    population are outside the assertion window.
+                */
+                for (int i = 0; i < AllocationAssertions.DefaultWarmupIterations; i++)
+                {
+                    _ = bus.Trim(force: false);
+                    EmitAll(bus, untargeted, targeted, broadcast, target, source);
+                }
+
+                IMessageBus.TrimResult result = bus.Trim(force: false);
+                Assert.AreEqual(0, result.TypeSlotsEvicted, "The fixture must exercise a sweep that evicts no type slot.");
+                Assert.AreEqual(0, result.TargetSlotsEvicted, "The fixture must exercise a sweep that evicts no target slot.");
+
+                Action noOpSweepThenFrame = () =>
+                {
+                    _ = bus.Trim(force: false);
+                    EmitAll(bus, untargeted, targeted, broadcast, target, source);
+                };
+
+                AllocationAssertions.AssertNoAllocations("NoOpSweepEmitAllKinds", noOpSweepThenFrame);
+            }
+            finally
+            {
+                token.UnregisterAll();
+                token.Dispose();
+                handler.active = false;
+            }
+        }
+
+        private static void EmitAll(
+            MessageBus bus,
+            SimpleUntargetedMessage untargeted,
+            SimpleTargetedMessage targeted,
+            SimpleBroadcastMessage broadcast,
+            InstanceId target,
+            InstanceId source
+        )
+        {
+            untargeted.EmitUntargeted(bus);
+            targeted.EmitTargeted(target, bus);
+            broadcast.EmitBroadcast(source, bus);
+            targeted.EmitTargeted(target, bus);
+            broadcast.EmitBroadcast(source, bus);
+        }
+
+        private static void NoOpUntargeted(SimpleUntargetedMessage message) { }
+
+        private static void NoOpTargeted(SimpleTargetedMessage message) { }
+
+        private static void NoOpBroadcast(SimpleBroadcastMessage message) { }
+
+        private static void NoOpTargetedWithoutTargeting(InstanceId target, SimpleTargetedMessage message) { }
+
+        private static void NoOpBroadcastWithoutSource(InstanceId source, SimpleBroadcastMessage message) { }
+    }
+}
+#endif

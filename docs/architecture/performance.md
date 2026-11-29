@@ -153,8 +153,9 @@ Reclamation runs on two paths:
 - An explicit `IMessageBus.Trim(force)` and `MessageHandler.TrimAll(force)` pair that runs synchronously at scene boundaries, in tests, or in maintenance windows. The master switch
   `EnableTrimApi` controls whether the explicit calls perform work; idle sweeps remain controlled by `EvictionEnabled` independently.
 
-Active registrations are never reclaimed. Only empty slots and shared pool entries are touched. Sweep work runs outside the hot handler loop, so emit throughput is unaffected; the
-per-emit overhead is one branch that samples the wall clock.
+Active registrations are never reclaimed. Only empty slots and shared pool entries are touched. A sweep that evicts nothing leaves dispatch plans valid, so an idle tick that
+reclaims nothing does not force message types to re-plan; only an actual eviction invalidates the affected plans. Sweep work runs outside the hot handler loop, so emit throughput
+is unaffected; the per-emit overhead is one branch that samples the wall clock.
 
 For tuning recommendations, the public `Trim` and diagnostic-counter API surface, and worked examples (scene transitions, leak diagnosis, mobile caps, shipped-title
 configurations), see the [Memory Reclamation guide](../guides/memory-reclamation.md). For the parameter reference, see the
