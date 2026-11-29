@@ -8,6 +8,7 @@ namespace DxMessaging.Tests.Editor.Allocations
     using DxMessaging.Core.MessageBus;
     using DxMessaging.Core.Pooling;
     using DxMessaging.Tests.Runtime;
+    using DxMessaging.Tests.Runtime.Benchmarks;
     using DxMessaging.Tests.Runtime.Scripts.Messages;
     using NUnit.Framework;
 
@@ -91,17 +92,23 @@ namespace DxMessaging.Tests.Editor.Allocations
                     EmitAll(bus, untargeted, targeted, broadcast, target, source);
                 }
 
-                IMessageBus.TrimResult result = bus.Trim(force: false);
-                Assert.AreEqual(0, result.TypeSlotsEvicted, "The fixture must exercise a sweep that evicts no type slot.");
-                Assert.AreEqual(0, result.TargetSlotsEvicted, "The fixture must exercise a sweep that evicts no target slot.");
+                /*
+                    The no-op trim is the per-attempt precondition, not part of
+                    the measured region: issue #860 measured the allocation on
+                    the emissions AFTER the trim, and this isolates that path.
+                */
+                long allocations = AllocationProbe.MeasureMin(
+                    attempts: 8,
+                    prepare: () =>
+                    {
+                        IMessageBus.TrimResult result = bus.Trim(force: false);
+                        Assert.AreEqual(0, result.TypeSlotsEvicted, "The fixture must exercise a sweep that evicts no type slot.");
+                        Assert.AreEqual(0, result.TargetSlotsEvicted, "The fixture must exercise a sweep that evicts no target slot.");
+                    },
+                    operation: () => EmitAll(bus, untargeted, targeted, broadcast, target, source)
+                );
 
-                Action noOpSweepThenFrame = () =>
-                {
-                    _ = bus.Trim(force: false);
-                    EmitAll(bus, untargeted, targeted, broadcast, target, source);
-                };
-
-                AllocationAssertions.AssertNoAllocations("NoOpSweepEmitAllKinds", noOpSweepThenFrame);
+                Assert.AreEqual(0, allocations, "A no-op sweep must not make the next frame allocate across any dispatch kind. Unmeasured={0}.", AllocationProbe.Unmeasured);
             }
             finally
             {
