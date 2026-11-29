@@ -887,6 +887,50 @@ namespace DxMessaging.Tests.Editor.Contract
             }
         }
 
+        // Domain-reload-off play transitions must not detach the live bus registry.
+        [Test]
+        public void DomainReloadResetKeepsLiveBusesRegisteredForSettingsAndIdleSweeps()
+        {
+            MessageBus bus = MessageBus.CreateForInternalUse(new ManualClock());
+            DxMessagingRuntimeSettings settings = ScriptableObject.CreateInstance<DxMessagingRuntimeSettings>();
+            try
+            {
+                settings._idleEvictionSeconds = 11f;
+                settings._evictionTickIntervalSeconds = 2.5f;
+                settings._evictionEnabled = false;
+                settings._bufferMaxDistinctEntries = 128;
+                settings._bufferUseLruEviction = false;
+
+                MethodInfo reset = typeof(MessageBus).GetMethod("ResetIdleSweepRegistry", BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.IsNotNull(reset, "MessageBus must retain the subsystem-registration reset hook.");
+                reset.Invoke(null, null);
+
+                int liveBuses = 0;
+                foreach (object entry in (System.Collections.IEnumerable)MessageBusInspection.ReadField(typeof(MessageBus), "IdleSweepBuses"))
+                {
+                    if (((WeakReference<MessageBus>)entry).TryGetTarget(out _))
+                    {
+                        ++liveBuses;
+                    }
+                }
+                Assert.Greater(liveBuses, 0, "A bus created before the domain-reload-off play transition must stay registered for PlayerLoop sweeps.");
+
+                DxMessagingRuntimeSettings.RaiseSettingsChanged(settings);
+
+                Assert.AreEqual(11L, ReadLongField(bus, "_idleEvictionTicks"), "The pre-existing bus must receive settings changes after the subsystem reset.");
+                Assert.AreEqual(2.5d, ReadDoubleField(bus, "_evictionTickIntervalSeconds"));
+                Assert.IsFalse(ReadBoolField(bus, "_idleEvictionEnabled"));
+                Assert.AreEqual(128, DxPools.ObjectLists.MaxRetained);
+                Assert.IsFalse(DxPools.ObjectLists.UseLru);
+            }
+            finally
+            {
+                RuntimeSettingsFixture.Reset();
+                DxMessagingRuntimeSettings.RaiseSettingsChanged(DxMessagingRuntimeSettingsProvider.Current);
+                UnityEngine.Object.DestroyImmediate(settings);
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void FixtureSettingsScopesRestoreNearestActiveSettings(bool disposeOuterFirst)
