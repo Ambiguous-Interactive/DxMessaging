@@ -1649,10 +1649,11 @@ namespace DxMessaging.Core.MessageBus
         /// <item>RegisterGlobalAcceptAll - register + deregister closure.</item>
         /// <item>RegisterUntargetedInterceptor / RegisterTargetedInterceptor /
         /// RegisterBroadcastInterceptor - register + deregister closures.</item>
-        /// <item>Sweep - only when it evicted at least one type slot
-        /// (scalar/context/interceptor slot eviction, context-map removal,
-        /// global slot reset, typed-handler slot sweeps). A sweep that evicts
-        /// nothing leaves every plan valid and does not force a re-plan.</item>
+        /// <item>Sweep - only when it evicted at least one type or target
+        /// slot (scalar/context/interceptor slot eviction, context-map
+        /// removal, context-target removal, global slot reset,
+        /// typed-handler slot sweeps). A sweep that evicts nothing leaves
+        /// every plan valid and does not force a re-plan.</item>
         /// <item>ResetState - with the sink clears (also clears the plan
         /// caches themselves).</item>
         /// <item>ApplyRuntimeSettings - runtime settings hot reload
@@ -1675,10 +1676,10 @@ namespace DxMessaging.Core.MessageBus
         /// Sweep-registry hook for the plan caches: drops cached sink
         /// references from every stale plan so swept/evicted sink slots are
         /// not kept reachable. <see cref="Sweep"/> bumps
-        /// <see cref="_dispatchPlanVersion"/> when it evicted a type slot, so
-        /// those plans are stale here and all references are released; a
-        /// no-op sweep leaves fresh plans intact and only clears plans an
-        /// earlier mutation had already invalidated. Returns 0 - plans are
+        /// <see cref="_dispatchPlanVersion"/> when it evicted a type or
+        /// target slot, so those plans are stale here and all references are
+        /// released; a no-op sweep leaves fresh plans intact and only clears
+        /// plans an earlier mutation had already invalidated. Returns 0 - plans are
         /// derived caches, not occupied type slots, so they never count
         /// toward TrimResult eviction totals.
         /// </summary>
@@ -1744,8 +1745,12 @@ namespace DxMessaging.Core.MessageBus
                 (the common idle tick) must leave plans and their cached
                 routes valid, or every message type re-plans - and any
                 allocating refresh path allocates - after each no-op tick.
+                Target-slot eviction also counts: a plan holds the
+                context-keyed map for its type, so invalidating there keeps
+                reclamation independent of which map entries a plan can
+                still reach.
             */
-            if (0 < typeSlotsEvicted)
+            if (0 < typeSlotsEvicted || 0 < targetSlotsEvicted)
             {
                 InvalidateDispatchPlans();
             }

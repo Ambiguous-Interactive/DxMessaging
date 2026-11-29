@@ -385,6 +385,46 @@ namespace DxMessaging.Tests.Editor.Contract
         }
 
         [Test]
+        public void TargetOnlyEvictionStillInvalidatesDispatchPlans()
+        {
+            MessageBus bus = MessageBus.CreateForInternalUse(new ManualClock(), idleEvictionTicks: 0, trimApiEnabled: true);
+            MessageHandler handler = new MessageHandler(HandlerOwner, bus) { active = true };
+            try
+            {
+                InstanceId liveTarget = new InstanceId(0x8601);
+                InstanceId transientTarget = new InstanceId(0x8602);
+                Action<TargetedProbeMessage> callback = _ => { };
+                _ = handler.RegisterTargetedMessageHandler(liveTarget, callback, callback, priority: 17, messageBus: bus);
+                Action removeTransient = (handler.RegisterTargetedMessageHandler(transientTarget, callback, callback, priority: 17, messageBus: bus)).AsAction();
+                TargetedProbeMessage message = new TargetedProbeMessage();
+                bus.TargetedBroadcast(ref liveTarget, ref message);
+                bus.TargetedBroadcast(ref transientTarget, ref message);
+                object plan = ReadFirstPlan(bus, "_targetedDispatchPlans");
+                long versionBefore = ReadLongField(bus, "_dispatchPlanVersion");
+
+                removeTransient();
+                OtherProbeMessage other = new OtherProbeMessage();
+                bus.UntargetedBroadcast(ref other);
+                IMessageBus.TrimResult result = bus.Trim(force: false);
+
+                Assert.GreaterOrEqual(result.TargetSlotsEvicted, 1, "The idle transient target must be reclaimed while the live target remains.");
+                Assert.AreEqual(0, result.TypeSlotsEvicted, "The live target must keep the context map and type slot alive.");
+                Assert.Greater(
+                    ReadLongField(bus, "_dispatchPlanVersion"),
+                    versionBefore,
+                    "A target-only eviction must invalidate dispatch plans so no plan can keep the evicted target reachable."
+                );
+
+                bus.TargetedBroadcast(ref liveTarget, ref message);
+                Assert.IsNotNull(plan, "The targeted plan must still exist for the live target.");
+            }
+            finally
+            {
+                handler.active = false;
+            }
+        }
+
+        [Test]
         public void ForceSweepPreservesActiveTypedRegistration()
         {
             MessageBus bus = MessageBus.CreateForInternalUse(new ManualClock(), idleEvictionTicks: 0);
