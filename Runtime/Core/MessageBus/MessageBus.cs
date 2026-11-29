@@ -1217,7 +1217,7 @@ namespace DxMessaging.Core.MessageBus
                 return;
             }
 
-            DxMessagingRuntimeSettings.SettingsChanged += HandleRuntimeSettingsChanged;
+            DxMessagingRuntimeSettings.RuntimeSettingsChanged += HandleRuntimeSettingsChanged;
             RuntimeSettingsSubscribed = true;
         }
 
@@ -1257,9 +1257,21 @@ namespace DxMessaging.Core.MessageBus
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetIdleSweepRegistry()
         {
-            DxMessagingRuntimeSettings.SettingsChanged -= HandleRuntimeSettingsChanged;
-            IdleSweepBuses.Clear();
-            RuntimeSettingsSubscribed = false;
+            /*
+                With domain reload disabled, buses created before the play transition are
+                still alive and must keep receiving settings changes and PlayerLoop idle
+                sweeps. Drop only dead weak references; keep the live registry and the
+                package-owned subscription. The public SettingsChanged event is still
+                cleared for consumer subscribers, but live buses use the separate internal
+                event above.
+            */
+            for (int i = IdleSweepBuses.Count - 1; 0 <= i; --i)
+            {
+                if (!IdleSweepBuses[i].TryGetTarget(out _))
+                {
+                    IdleSweepBuses.RemoveAt(i);
+                }
+            }
             ResetStaticPools();
         }
 
