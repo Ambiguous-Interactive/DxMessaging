@@ -1347,6 +1347,10 @@ function New-ManifestJson {
     } else {
         $dependencies = [ordered]@{
             'com.unity.test-framework' = $TestFrameworkVersion
+            # The package's quick-start PlayMode fixture executes real 3D trigger
+            # physics. Keep the module in the minimal correctness project so the
+            # Tests.Runtime assembly compiles in EditMode, PlayMode and standalone.
+            'com.unity.modules.physics' = '1.0.0'
             $PackageName = "file:$packagePath"
         }
         $manifest = [ordered]@{
