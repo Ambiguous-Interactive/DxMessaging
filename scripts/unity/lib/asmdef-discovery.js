@@ -126,14 +126,18 @@ function resolveTestAssemblySelection(repoRoot, options) {
       throw new Error("Transport controls require the admitted Unity 6000.4.6f1 / Pipeline 0.8.0-exp.1 host.");
     }
   }
-  const entries = enumerateTestAsmdefs(repoRoot).filter(
-    (entry) =>
-      !entry.isForeign &&
-      // Provider lifecycle fixtures are PlayMode-only; their UnityTest coroutines
-      // cannot execute in EditMode even though the assembly compiles there.
-      (target === "playmode" || !entry.name.endsWith(PLAY_MODE_INTEGRATION_SUFFIX)) &&
-      isAsmdefCompatibleWithTarget(entry.includePlatforms, entry.excludePlatforms, target)
-  );
+  const entries = enumerateTestAsmdefs(repoRoot).filter((entry) => {
+    if (entry.isForeign) {
+      return false;
+    }
+    // Provider lifecycle fixtures are PlayMode-only. They live in Editor-only
+    // assemblies so they can reference the Editor-scoped integration assemblies;
+    // their UnityTest coroutines cannot execute in EditMode.
+    if (entry.name.endsWith(PLAY_MODE_INTEGRATION_SUFFIX)) {
+      return target === "playmode";
+    }
+    return isAsmdefCompatibleWithTarget(entry.includePlatforms, entry.excludePlatforms, target);
+  });
   const transport = entries.filter((entry) => entry.isTransport).map((entry) => entry.name);
   if (includeTransportControls && transport.length === 0) {
     throw new Error("Transport controls were requested but no compatible owned transport assembly exists.");
