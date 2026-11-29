@@ -2,7 +2,7 @@
   "name": "WallstopStudios.DxMessaging.Tests.Runtime.Integrations.PlayMode",
   "rootNamespace": "DxMessaging.Tests.Runtime.Integrations.PlayMode",
   "references": ["UnityEngine.TestRunner", "WallstopStudios.DxMessaging", "WallstopStudios.DxMessaging.Attributes", "WallstopStudios.DxMessaging.Reflex", "Reflex"],
-  "includePlatforms": [],
+  "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": true,
@@ -16,5 +16,6 @@
       "define": "REFLEX_PRESENT"
     }
   ],
-  "noEngineReferences": false
+  "noEngineReferences": false,
+  "optionalUnityReferences": ["TestAssemblies"]
 }

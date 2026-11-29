@@ -11,6 +11,7 @@ const COMPARISON_NAME_REGEX = /(?:Comparisons)/;
 const TRANSPORT_NAME_REGEX = /\.PipelineTransportResearch$/;
 const INTEGRATION_NAME_REGEX = /(?:VContainer|Zenject|Reflex)/;
 const PLAY_MODE_INTEGRATION_SUFFIX = ".PlayMode";
+const PLAY_MODE_INTEGRATION_NAME_REGEX = /\.Integrations\.PlayMode$/;
 
 const DXMESSAGING_ASSEMBLY_PREFIX = "WallstopStudios.DxMessaging.";
 const STANDALONE_PLATFORM_NAMES = new Set(["Standalone", "WindowsStandalone32", "WindowsStandalone64", "LinuxStandalone64", "OSXStandalone"]);
@@ -23,6 +24,7 @@ function classifyAsmdef(name) {
   for (const [pattern, classification] of [
     [PERF_NAME_REGEX, "perf"],
     [COMPARISON_NAME_REGEX, "comparison"],
+    [PLAY_MODE_INTEGRATION_NAME_REGEX, "integration"],
     [INTEGRATION_NAME_REGEX, "integration"],
     [TRANSPORT_NAME_REGEX, "transport"]
   ]) {
@@ -134,7 +136,7 @@ function resolveTestAssemblySelection(repoRoot, options) {
     // assemblies so they can reference the Editor-scoped integration assemblies;
     // their UnityTest coroutines cannot execute in EditMode.
     if (entry.name.endsWith(PLAY_MODE_INTEGRATION_SUFFIX)) {
-      return target === "playmode";
+      return target === "playmode" && includeIntegrations;
     }
     return isAsmdefCompatibleWithTarget(entry.includePlatforms, entry.excludePlatforms, target);
   });

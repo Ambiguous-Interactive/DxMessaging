@@ -49,6 +49,12 @@ for (const row of [
     excluded: false
   })),
   {
+    name: "playmode without DI",
+    options: { target: "playmode" },
+    suffixes: ["Runtime"],
+    excluded: false
+  },
+  {
     name: "legacy runtime-only",
     options: { runtimeOnly: true },
     suffixes: ["Runtime"],
