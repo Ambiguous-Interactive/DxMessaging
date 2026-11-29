@@ -11,17 +11,19 @@ namespace DxMessaging.Tests.Editor.Allocations
     using DxMessaging.Tests.Runtime.Benchmarks;
     using DxMessaging.Tests.Runtime.Scripts.Messages;
     using NUnit.Framework;
+    using UnityEngine;
 
     /// <summary>
     /// Guards the sweep/emit handoff reported in issue #860: a default-settings
     /// idle sweep that evicts nothing must not make the next frame allocate.
     /// The window contains the real per-frame shape for a game that emits every
     /// dispatch kind: one no-op <see cref="IMessageBus.Trim"/> followed by
-    /// untargeted, targeted, broadcast, targeted-without-targeting and
-    /// broadcast-without-source emissions. A plan invalidation caused by the
-    /// no-op sweep would force every type through its re-plan path inside this
-    /// window, so this also protects the allocation claim while the separate
-    /// deterministic contract test pins the plan-version invariant.
+    /// untargeted, targeted, broadcast, targeted-without-targeting,
+    /// broadcast-without-source and GameObject-broadcast emissions. A plan
+    /// invalidation caused by the no-op sweep would force every type through
+    /// its re-plan path inside this window, so this also protects the
+    /// allocation claim while the separate deterministic contract test pins
+    /// the plan-version invariant.
     /// </summary>
     [Category("Allocation")]
     public sealed class NoOpSweepEmissionAllocationTests
@@ -61,11 +63,13 @@ namespace DxMessaging.Tests.Editor.Allocations
             );
             MessageHandler handler = new MessageHandler(HandlerOwner, bus) { active = true };
             MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
+            GameObject gameObjectSource = new GameObject("NoOpSweepSource") { hideFlags = HideFlags.HideAndDontSave };
             try
             {
                 Action<SimpleUntargetedMessage> untargetedHandler = NoOpUntargeted;
                 Action<SimpleTargetedMessage> targetedHandler = NoOpTargeted;
                 Action<SimpleBroadcastMessage> broadcastHandler = NoOpBroadcast;
+                Action<SimpleBroadcastMessage> gameObjectBroadcastHandler = NoOpBroadcast;
                 Action<InstanceId, SimpleTargetedMessage> targetedWithoutTargetingHandler = NoOpTargetedWithoutTargeting;
                 Action<InstanceId, SimpleBroadcastMessage> broadcastWithoutSourceHandler = NoOpBroadcastWithoutSource;
                 token.Enable();
@@ -74,6 +78,7 @@ namespace DxMessaging.Tests.Editor.Allocations
                 _ = token.RegisterBroadcast<SimpleBroadcastMessage>(Source, broadcastHandler);
                 _ = token.RegisterTargetedWithoutTargeting<SimpleTargetedMessage>(targetedWithoutTargetingHandler);
                 _ = token.RegisterBroadcastWithoutSource<SimpleBroadcastMessage>(broadcastWithoutSourceHandler);
+                _ = token.RegisterGameObjectBroadcast<SimpleBroadcastMessage>(gameObjectSource, gameObjectBroadcastHandler);
 
                 SimpleUntargetedMessage untargeted = new SimpleUntargetedMessage();
                 SimpleTargetedMessage targeted = new SimpleTargetedMessage();
@@ -89,7 +94,7 @@ namespace DxMessaging.Tests.Editor.Allocations
                 for (int i = 0; i < AllocationAssertions.DefaultWarmupIterations; i++)
                 {
                     _ = bus.Trim(force: false);
-                    EmitAll(bus, untargeted, targeted, broadcast, target, source);
+                    EmitAll(bus, untargeted, targeted, broadcast, target, source, gameObjectSource);
                 }
 
                 /*
@@ -105,7 +110,7 @@ namespace DxMessaging.Tests.Editor.Allocations
                         Assert.AreEqual(0, result.TypeSlotsEvicted, "The fixture must exercise a sweep that evicts no type slot.");
                         Assert.AreEqual(0, result.TargetSlotsEvicted, "The fixture must exercise a sweep that evicts no target slot.");
                     },
-                    operation: () => EmitAll(bus, untargeted, targeted, broadcast, target, source)
+                    operation: () => EmitAll(bus, untargeted, targeted, broadcast, target, source, gameObjectSource)
                 );
 
                 Assert.AreEqual(0, allocations, "A no-op sweep must not make the next frame allocate across any dispatch kind. Unmeasured={0}.", AllocationProbe.Unmeasured);
@@ -115,6 +120,7 @@ namespace DxMessaging.Tests.Editor.Allocations
                 token.UnregisterAll();
                 token.Dispose();
                 handler.active = false;
+                UnityEngine.Object.DestroyImmediate(gameObjectSource);
             }
         }
 
@@ -124,7 +130,8 @@ namespace DxMessaging.Tests.Editor.Allocations
             SimpleTargetedMessage targeted,
             SimpleBroadcastMessage broadcast,
             InstanceId target,
-            InstanceId source
+            InstanceId source,
+            GameObject gameObjectSource
         )
         {
             untargeted.EmitUntargeted(bus);
@@ -132,6 +139,7 @@ namespace DxMessaging.Tests.Editor.Allocations
             broadcast.EmitBroadcast(source, bus);
             targeted.EmitTargeted(target, bus);
             broadcast.EmitBroadcast(source, bus);
+            broadcast.EmitGameObjectBroadcast(gameObjectSource, bus);
         }
 
         private static void NoOpUntargeted(SimpleUntargetedMessage message) { }
