@@ -68,7 +68,7 @@
     "dxSettings": {
       "origin": "repository",
       "path": "Runtime/Core/Configuration/DxMessagingRuntimeSettings.cs",
-      "sha256": "1ce64882bdce81b8d2aa83e605a9e1aec981e8057eb4180515656c5f42be55f2"
+      "sha256": "3b9251d0fe6ad676374e60b891df62390fc641b15a1ead88ea421522ccb605cf"
     },
     "reentrantTests": {
       "origin": "repository",

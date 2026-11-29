@@ -363,17 +363,17 @@ namespace DxMessaging.Tests.Editor.Contract
                 FieldInfo entriesField = plan.GetType().GetField("handleEntries", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 Assert.IsNotNull(entriesField, "The untargeted plan must expose its borrowed entry-array field.");
                 Assert.IsNotNull(entriesField.GetValue(plan), "The warm emission must publish the borrowed route.");
-                long versionBefore = ReadLongField(bus, "_dispatchPlanVersion");
 
                 deregistration();
                 OtherProbeMessage other = new OtherProbeMessage();
                 bus.UntargetedBroadcast(ref other);
+                long versionImmediatelyBeforeSweep = ReadLongField(bus, "_dispatchPlanVersion");
                 IMessageBus.TrimResult result = bus.Trim(force: false);
 
                 Assert.GreaterOrEqual(result.TypeSlotsEvicted, 1, "The idle empty type slot must be reclaimed.");
                 Assert.Greater(
                     ReadLongField(bus, "_dispatchPlanVersion"),
-                    versionBefore,
+                    versionImmediatelyBeforeSweep,
                     "A sweep that evicted a type slot must invalidate dispatch plans so no plan retains the evicted sink."
                 );
                 Assert.IsNull(entriesField.GetValue(plan), "The evicting sweep must drop the stale borrowed route.");
@@ -400,18 +400,18 @@ namespace DxMessaging.Tests.Editor.Contract
                 bus.TargetedBroadcast(ref liveTarget, ref message);
                 bus.TargetedBroadcast(ref transientTarget, ref message);
                 object plan = ReadFirstPlan(bus, "_targetedDispatchPlans");
-                long versionBefore = ReadLongField(bus, "_dispatchPlanVersion");
 
                 removeTransient();
                 OtherProbeMessage other = new OtherProbeMessage();
                 bus.UntargetedBroadcast(ref other);
+                long versionImmediatelyBeforeSweep = ReadLongField(bus, "_dispatchPlanVersion");
                 IMessageBus.TrimResult result = bus.Trim(force: false);
 
                 Assert.GreaterOrEqual(result.TargetSlotsEvicted, 1, "The idle transient target must be reclaimed while the live target remains.");
                 Assert.AreEqual(0, result.TypeSlotsEvicted, "The live target must keep the context map and type slot alive.");
                 Assert.Greater(
                     ReadLongField(bus, "_dispatchPlanVersion"),
-                    versionBefore,
+                    versionImmediatelyBeforeSweep,
                     "A target-only eviction must invalidate dispatch plans so no plan can keep the evicted target reachable."
                 );
 

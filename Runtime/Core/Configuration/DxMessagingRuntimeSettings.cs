@@ -64,14 +64,14 @@ namespace DxMessaging.Core.Configuration
 
         [SerializeField]
         [Tooltip(
-            "Minimum interval in seconds between idle sweeps. Emit-time idle eviction samples the clock periodically instead of at the top of every Emit, and sweeps only when this much wall time has elapsed since the last sweep. A sweep that evicts nothing leaves dispatch plans valid; a sweep that evicts re-plans the affected message types on their next emission. See EvictionTickIntervalSeconds."
+            "Minimum interval in seconds between idle sweeps. Emit-time idle eviction samples the clock periodically instead of at the top of every Emit, and sweeps only when this much wall time has elapsed since the last sweep. A sweep that evicts nothing leaves dispatch plans valid; a sweep that evicts any slot re-plans every cached message type on that bus on its next emission. See EvictionTickIntervalSeconds."
         )]
         [Min(0f)]
         internal float _evictionTickIntervalSeconds = DefaultEvictionTickIntervalSeconds;
 
         [SerializeField]
         [Tooltip(
-            "Master switch for idle-time eviction. When false neither inline emit-time sweeps nor PlayerLoop sweeps run; explicit Trim still works (gated by EnableTrimApi). A sweep that evicts nothing leaves dispatch plans valid and never forces a re-plan; only an actual eviction invalidates the affected message types. See EvictionEnabled."
+            "Master switch for idle-time eviction. When false neither inline emit-time sweeps nor PlayerLoop sweeps run; explicit Trim still works (gated by EnableTrimApi). A sweep that evicts nothing leaves dispatch plans valid and never forces a re-plan; an eviction invalidates every cached message type on that bus. See EvictionEnabled."
         )]
         internal bool _evictionEnabled = true;
 

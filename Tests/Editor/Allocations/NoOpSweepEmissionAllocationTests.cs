@@ -67,12 +67,18 @@ namespace DxMessaging.Tests.Editor.Allocations
             GameObject gameObjectSource = EditorUtility.CreateGameObjectWithHideFlags("NoOpSweepSource", HideFlags.HideAndDontSave);
             try
             {
-                Action<SimpleUntargetedMessage> untargetedHandler = NoOpUntargeted;
-                Action<SimpleTargetedMessage> targetedHandler = NoOpTargeted;
-                Action<SimpleBroadcastMessage> broadcastHandler = NoOpBroadcast;
-                Action<SimpleBroadcastMessage> gameObjectBroadcastHandler = NoOpBroadcast;
-                Action<InstanceId, SimpleTargetedMessage> targetedWithoutTargetingHandler = NoOpTargetedWithoutTargeting;
-                Action<InstanceId, SimpleBroadcastMessage> broadcastWithoutSourceHandler = NoOpBroadcastWithoutSource;
+                int untargetedCalls = 0;
+                int targetedCalls = 0;
+                int broadcastCalls = 0;
+                int gameObjectBroadcastCalls = 0;
+                int targetedWithoutTargetingCalls = 0;
+                int broadcastWithoutSourceCalls = 0;
+                Action<SimpleUntargetedMessage> untargetedHandler = _ => untargetedCalls++;
+                Action<SimpleTargetedMessage> targetedHandler = _ => targetedCalls++;
+                Action<SimpleBroadcastMessage> broadcastHandler = _ => broadcastCalls++;
+                Action<SimpleBroadcastMessage> gameObjectBroadcastHandler = _ => gameObjectBroadcastCalls++;
+                Action<InstanceId, SimpleTargetedMessage> targetedWithoutTargetingHandler = (_, __) => targetedWithoutTargetingCalls++;
+                Action<InstanceId, SimpleBroadcastMessage> broadcastWithoutSourceHandler = (_, __) => broadcastWithoutSourceCalls++;
                 token.Enable();
                 _ = token.RegisterUntargeted<SimpleUntargetedMessage>(untargetedHandler);
                 _ = token.RegisterTargeted<SimpleTargetedMessage>(Target, targetedHandler);
@@ -115,6 +121,12 @@ namespace DxMessaging.Tests.Editor.Allocations
                 );
 
                 Assert.AreEqual(0, allocations, "A no-op sweep must not make the next frame allocate across any dispatch kind. Unmeasured={0}.", AllocationProbe.Unmeasured);
+                Assert.Greater(untargetedCalls, 0, "The untargeted handler must receive a post-sweep emission.");
+                Assert.Greater(targetedCalls, 0, "The targeted handler must receive a post-sweep emission.");
+                Assert.Greater(broadcastCalls, 0, "The broadcast handler must receive a post-sweep emission.");
+                Assert.Greater(gameObjectBroadcastCalls, 0, "The GameObject broadcast handler must receive a post-sweep emission.");
+                Assert.Greater(targetedWithoutTargetingCalls, 0, "The targeted-without-targeting handler must receive a targeted emission.");
+                Assert.Greater(broadcastWithoutSourceCalls, 0, "The broadcast-without-source handler must receive a broadcast emission.");
             }
             finally
             {
@@ -138,20 +150,8 @@ namespace DxMessaging.Tests.Editor.Allocations
             untargeted.EmitUntargeted(bus);
             targeted.EmitTargeted(target, bus);
             broadcast.EmitBroadcast(source, bus);
-            targeted.EmitTargeted(target, bus);
-            broadcast.EmitBroadcast(source, bus);
             broadcast.EmitGameObjectBroadcast(gameObjectSource, bus);
         }
-
-        private static void NoOpUntargeted(SimpleUntargetedMessage message) { }
-
-        private static void NoOpTargeted(SimpleTargetedMessage message) { }
-
-        private static void NoOpBroadcast(SimpleBroadcastMessage message) { }
-
-        private static void NoOpTargetedWithoutTargeting(InstanceId target, SimpleTargetedMessage message) { }
-
-        private static void NoOpBroadcastWithoutSource(InstanceId source, SimpleBroadcastMessage message) { }
     }
 }
 #endif
