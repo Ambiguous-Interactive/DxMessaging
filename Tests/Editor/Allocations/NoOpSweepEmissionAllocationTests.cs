@@ -11,6 +11,7 @@ namespace DxMessaging.Tests.Editor.Allocations
     using DxMessaging.Tests.Runtime.Benchmarks;
     using DxMessaging.Tests.Runtime.Scripts.Messages;
     using NUnit.Framework;
+    using UnityEditor;
     using UnityEngine;
 
     /// <summary>
@@ -63,7 +64,7 @@ namespace DxMessaging.Tests.Editor.Allocations
             );
             MessageHandler handler = new MessageHandler(HandlerOwner, bus) { active = true };
             MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
-            GameObject gameObjectSource = new GameObject("NoOpSweepSource") { hideFlags = HideFlags.HideAndDontSave };
+            GameObject gameObjectSource = EditorUtility.CreateGameObjectWithHideFlags("NoOpSweepSource", HideFlags.HideAndDontSave);
             try
             {
                 Action<SimpleUntargetedMessage> untargetedHandler = NoOpUntargeted;
