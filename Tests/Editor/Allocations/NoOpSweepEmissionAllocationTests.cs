@@ -25,9 +25,9 @@ namespace DxMessaging.Tests.Editor.Allocations
     [Category("Allocation")]
     public sealed class NoOpSweepEmissionAllocationTests
     {
-        private static readonly InstanceId Target = new InstanceId(0x8600_0001);
-        private static readonly InstanceId Source = new InstanceId(0x8600_0002);
-        private static readonly InstanceId HandlerOwner = new InstanceId(0x8600_0003);
+        private static readonly InstanceId Target = new InstanceId(0x6600_0001);
+        private static readonly InstanceId Source = new InstanceId(0x6600_0002);
+        private static readonly InstanceId HandlerOwner = new InstanceId(0x6600_0003);
 
         private DiagnosticsScope _diagnosticsScope;
         private Action<LogLevel, string> _savedLogFunction;
