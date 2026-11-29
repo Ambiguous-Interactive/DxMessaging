@@ -893,7 +893,9 @@ namespace DxMessaging.Tests.Editor.Contract
         {
             MessageBus bus = MessageBus.CreateForInternalUse(new ManualClock());
             DxMessagingRuntimeSettings settings = ScriptableObject.CreateInstance<DxMessagingRuntimeSettings>();
-            object savedPublicSubscribers = MessageBusInspection.ReadField(typeof(DxMessagingRuntimeSettings), "SettingsChanged");
+            FieldInfo settingsChanged = typeof(DxMessagingRuntimeSettings).GetField("SettingsChanged", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.IsNotNull(settingsChanged, "DxMessagingRuntimeSettings must retain its public settings event.");
+            object savedPublicSubscribers = settingsChanged.GetValue(null);
             try
             {
                 settings._idleEvictionSeconds = 11f;
@@ -930,12 +932,16 @@ namespace DxMessaging.Tests.Editor.Contract
             }
             finally
             {
-                FieldInfo settingsChanged = typeof(DxMessagingRuntimeSettings).GetField("SettingsChanged", BindingFlags.Static | BindingFlags.NonPublic);
-                Assert.IsNotNull(settingsChanged, "DxMessagingRuntimeSettings must retain its public settings event.");
-                settingsChanged.SetValue(null, savedPublicSubscribers);
-                RuntimeSettingsFixture.Reset();
-                DxMessagingRuntimeSettings.RaiseSettingsChanged(DxMessagingRuntimeSettingsProvider.Current);
-                UnityEngine.Object.DestroyImmediate(settings);
+                try
+                {
+                    RuntimeSettingsFixture.Reset();
+                    DxMessagingRuntimeSettings.RaiseSettingsChanged(DxMessagingRuntimeSettingsProvider.Current);
+                }
+                finally
+                {
+                    settingsChanged.SetValue(null, savedPublicSubscribers);
+                    UnityEngine.Object.DestroyImmediate(settings);
+                }
             }
         }
 
