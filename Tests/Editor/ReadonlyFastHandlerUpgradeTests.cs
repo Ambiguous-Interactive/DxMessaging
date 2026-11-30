@@ -6,6 +6,7 @@ namespace DxMessaging.Tests.Editor
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Reflection;
     using System.Text;
     using DxMessaging.Editor;
     using NUnit.Framework;
@@ -49,6 +50,42 @@ namespace DxMessaging.Tests.Editor
                 result.StringHandlerOptInCount,
                 result.ManualReviewMethods
             );
+        }
+
+        [Test]
+        public void SourceIndexResolvesInnermostNestedOwnersAndTypeParameters()
+        {
+            const string Source =
+                @"namespace Outer
+{
+    namespace Inner
+    {
+        class First { }
+        class Second
+        {
+            class Third
+            {
+                void M() { int value = 0; }
+            }
+        }
+    }
+}";
+            int value = Source.IndexOf("int value", StringComparison.Ordinal);
+            int secondOpen = Source.IndexOf('{', Source.IndexOf("class Second", StringComparison.Ordinal));
+            int thirdOpen = Source.IndexOf('{', Source.IndexOf("class Third", StringComparison.Ordinal));
+            Type type = typeof(ReadonlyFastHandlerUpgrade);
+            MethodInfo containing = type.GetMethod("FindContainingTypeStart", BindingFlags.NonPublic | BindingFlags.Static)!;
+            MethodInfo namespaceAt = type.GetMethod("NamespaceAt", BindingFlags.NonPublic | BindingFlags.Static)!;
+            MethodInfo typeParameter = type.GetMethod("FindTypeParameterDeclaration", BindingFlags.NonPublic | BindingFlags.Static)!;
+            Assert.That(containing.Invoke(null, new object[] { Source, value }), Is.EqualTo(thirdOpen));
+            Assert.That(containing.Invoke(null, new object[] { Source, thirdOpen }), Is.EqualTo(secondOpen));
+            Assert.That(namespaceAt.Invoke(null, new object[] { Source, value }), Is.EqualTo("Outer.Inner"));
+
+            const string Generic = "namespace Probe { class Generic<T> { void M() { T value = default; } } }";
+            int genericOpen = Generic.IndexOf('<');
+            int genericUse = Generic.IndexOf("T value", StringComparison.Ordinal);
+            Assert.That(typeParameter.Invoke(null, new object[] { Generic, "T", genericUse }), Is.EqualTo(genericOpen));
+            Assert.That(typeParameter.Invoke(null, new object[] { Generic, "Missing", genericUse }), Is.EqualTo(-1));
         }
 
         [TestCase("Observe(value)", true, TestName = "An invocation remains a void-compatible callback expression")]
