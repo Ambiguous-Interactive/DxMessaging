@@ -198,8 +198,8 @@ indent_style = space
 indent_size = 2
 
 # Curated Meziantou.Analyzer rules. MeziantouAnalysisMode=None disables the rest of the pack;
-# each adopted rule below is an error and was clean when enabled. See the static analysis
-# section in CONTRIBUTING.md for the adoption rule.
+# each adopted rule below fails the build, and the current tree is clean under the full set.
+# See the static analysis section in CONTRIBUTING.md for the adoption rule.
 [*.cs]
 dotnet_diagnostic.MA0002.severity = error
 dotnet_diagnostic.MA0009.severity = error
