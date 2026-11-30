@@ -111,6 +111,12 @@ namespace DxMessaging.Core
         private long _activationCancellationVersion;
         private List<TeardownIdentity> _teardownQueue;
         private HashSet<TeardownIdentity> _rollbackBaseline;
+
+        /*
+            Active handles sampled at the start of a nested retarget. This is membership-only:
+            restore and replay order always comes from the _registrationHead walk in
+            QueueMissingRegistrationsInOrder, never from this set's enumeration order.
+        */
         private HashSet<MessageRegistrationHandle> _activeRetargetHandles;
         private Dictionary<MessageRegistrationHandle, object> _orphanDeregistrations;
 

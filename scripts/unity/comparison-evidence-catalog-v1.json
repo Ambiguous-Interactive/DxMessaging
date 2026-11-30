@@ -53,7 +53,7 @@
     "dxToken": {
       "origin": "repository",
       "path": "Runtime/Core/MessageRegistrationToken.cs",
-      "sha256": "2152e4ed04180cf3cc48ec073092c2996ccd4c34029c6ecc394531684e8a07cc"
+      "sha256": "dca21f4ce8c1dac0d34a49970d2a4b26147134ee956202b054f032d31ec4fb14"
     },
     "dxFlat": {
       "origin": "repository",

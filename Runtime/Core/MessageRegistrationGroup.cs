@@ -127,21 +127,18 @@ namespace DxMessaging.Core
                     }
                 }
                 _handles.RemoveRange(remaining, _handles.Count - remaining);
-                if (_membership != null)
+                if (remaining == 0)
+                {
+                    _membership = null;
+                    _token = null;
+                }
+                else if (_membership != null)
                 {
                     _membership.Clear();
                     for (int i = 0; i < remaining; ++i)
                     {
                         _membership.Add(_handles[i]);
                     }
-                    if (remaining == 0)
-                    {
-                        _membership = null;
-                    }
-                }
-                if (remaining == 0)
-                {
-                    _token = null;
                 }
             }
             finally
