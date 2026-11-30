@@ -246,9 +246,9 @@ namespace DxMessaging.Editor
 
         private static SourceIndex IndexFor(string source) => SourceIndexes.GetValue(source, static value => new SourceIndex(value));
 
-        private static MatchCollection TypeDeclarations(string source) => IndexFor(source).TypeDeclarations;
+        private static MatchCollection TypeDeclarations(string source) => IndexFor(source).TypeDeclarationMatches;
 
-        private static MatchCollection NamespaceDeclarations(string source) => IndexFor(source).NamespaceDeclarations;
+        private static MatchCollection NamespaceDeclarations(string source) => IndexFor(source).NamespaceDeclarationMatches;
 
         private sealed class SourceIndex
         {
@@ -266,13 +266,13 @@ namespace DxMessaging.Editor
             internal SourceIndex(string source)
             {
                 _source = source;
-                TypeDeclarations = TypeDeclarationRegex.Matches(source);
-                NamespaceDeclarations = NamespaceDeclarationRegex.Matches(source);
+                TypeDeclarationMatches = TypeDeclarationRegex.Matches(source);
+                NamespaceDeclarationMatches = NamespaceDeclarationRegex.Matches(source);
             }
 
-            internal MatchCollection TypeDeclarations { get; }
+            internal MatchCollection TypeDeclarationMatches { get; }
 
-            internal MatchCollection NamespaceDeclarations { get; }
+            internal MatchCollection NamespaceDeclarationMatches { get; }
 
             internal IReadOnlyList<TypeBody> TypeBodies => _typeBodies ??= BuildTypeBodies();
 
@@ -344,7 +344,7 @@ namespace DxMessaging.Editor
                 return 0 < low ? _lessThanPositions[low - 1] : -1;
             }
 
-            internal string NamespaceAt(int position)
+            internal string NamespacePathAt(int position)
             {
                 EnsureNamespaceParents();
                 int low = 0;
@@ -381,7 +381,7 @@ namespace DxMessaging.Editor
             private List<TypeBody> BuildTypeBodies()
             {
                 List<TypeBody> bodies = new();
-                foreach (Match declaration in TypeDeclarations)
+                foreach (Match declaration in TypeDeclarationMatches)
                 {
                     Group name = declaration.Groups["name"];
                     int open = _source.IndexOf('{', declaration.Index + declaration.Length);
@@ -395,7 +395,7 @@ namespace DxMessaging.Editor
             private List<NamespaceSpan> BuildNamespaces()
             {
                 List<NamespaceSpan> spans = new();
-                foreach (Match declaration in NamespaceDeclarations)
+                foreach (Match declaration in NamespaceDeclarationMatches)
                 {
                     int delimiter = declaration.Index + declaration.Length - 1;
                     if (delimiter < 0)
@@ -6055,7 +6055,7 @@ namespace DxMessaging.Editor
                 && IsKnownType(masked, metadata, spelling.Substring(0, generic), marker, use, arity: 1);
         }
 
-        private static string NamespaceAt(string masked, int position) => IndexFor(masked).NamespaceAt(position);
+        private static string NamespaceAt(string masked, int position) => IndexFor(masked).NamespacePathAt(position);
 
         private static string NormalizeNamespacePath(string path) => string.Join(".", IdentifierUseRegex.Matches(path).Cast<Match>().Select(part => IdentifierValue(part.Value)));
 
