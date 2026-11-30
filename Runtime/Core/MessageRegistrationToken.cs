@@ -111,7 +111,7 @@ namespace DxMessaging.Core
         private long _activationCancellationVersion;
         private List<TeardownIdentity> _teardownQueue;
         private HashSet<TeardownIdentity> _rollbackBaseline;
-        private List<MessageRegistrationHandle> _activeRetargetHandles;
+        private HashSet<MessageRegistrationHandle> _activeRetargetHandles;
         private Dictionary<MessageRegistrationHandle, object> _orphanDeregistrations;
 
         internal RegistrationMetadataView _metadata => new RegistrationMetadataView(this);
@@ -1062,7 +1062,12 @@ namespace DxMessaging.Core
             return handle;
         }
 
-        private List<Registration> _groupRegistrationsInFlight;
+        /*
+            Handles whose Registration.IsRegistering is true. This is membership-only state used
+            by group enrollment, so a set keeps one Add from scanning every registration accepted
+            by a reentrant callback. Handles are assigned before a registration is tracked.
+        */
+        private HashSet<MessageRegistrationHandle> _groupRegistrationsInFlight;
         private MessageRegistrationHandle? _cleanupInFlight;
         private List<MessageRegistrationHandle> _cleanupParents;
 
@@ -1071,7 +1076,7 @@ namespace DxMessaging.Core
         /// <remarks>Added in 4.0.0. Group disposal removes its members without disabling this token or changing unrelated registrations.</remarks>
         public MessageRegistrationGroup CreateGroup()
         {
-            _groupRegistrationsInFlight ??= new List<Registration>();
+            _groupRegistrationsInFlight ??= new HashSet<MessageRegistrationHandle>();
             return new MessageRegistrationGroup(this);
         }
 
@@ -1086,15 +1091,9 @@ namespace DxMessaging.Core
             {
                 return true;
             }
-            if (_groupRegistrationsInFlight != null)
+            if (_groupRegistrationsInFlight != null && _groupRegistrationsInFlight.Contains(handle))
             {
-                foreach (Registration registration in _groupRegistrationsInFlight)
-                {
-                    if (registration.Handle == handle && registration.IsRegistering)
-                    {
-                        return true;
-                    }
-                }
+                return true;
             }
             return false;
         }
@@ -1117,10 +1116,7 @@ namespace DxMessaging.Core
         /// <summary>Tracks callback acceptance until the outermost registration attempt returns.</summary>
         private void TrackGroupRegistration(Registration registration)
         {
-            if (_groupRegistrationsInFlight != null && !_groupRegistrationsInFlight.Contains(registration))
-            {
-                _groupRegistrationsInFlight.Add(registration);
-            }
+            _groupRegistrationsInFlight?.Add(registration.Handle);
         }
 
         /// <summary>
@@ -1300,12 +1296,12 @@ namespace DxMessaging.Core
             long stickyCancellationVersion = _stickyReplay?.CancellationVersion ?? 0;
             bool replayWasInProgress = _isReplayingRegistrations;
             IMessageBus previousMessageBus = _messageBus;
-            List<MessageRegistrationHandle> activeRetargetHandles = null;
+            HashSet<MessageRegistrationHandle> activeRetargetHandles = null;
             try
             {
                 if (rebindActiveRegistrations)
                 {
-                    activeRetargetHandles = _activeRetargetHandles ?? new List<MessageRegistrationHandle>();
+                    activeRetargetHandles = _activeRetargetHandles ?? new HashSet<MessageRegistrationHandle>();
                     // A nested retarget or arena clear must not alter this call's snapshot.
                     _activeRetargetHandles = null;
                     activeRetargetHandles.Clear();
@@ -1605,7 +1601,7 @@ namespace DxMessaging.Core
 
         private void RestoreMissingRegistrationsAfterRetargetDeregistrationFailure(
             IMessageBus previousMessageBus,
-            List<MessageRegistrationHandle> activeRetargetHandles,
+            HashSet<MessageRegistrationHandle> activeRetargetHandles,
             long activationCancellationVersion
         )
         {
@@ -1633,7 +1629,7 @@ namespace DxMessaging.Core
             IMessageBus previousMessageBus,
             bool activationCanceledDuringRollback,
             long stickyCancellationVersion,
-            List<MessageRegistrationHandle> activeRetargetHandles
+            HashSet<MessageRegistrationHandle> activeRetargetHandles
         )
         {
             _messageBus = previousMessageBus;
@@ -1684,7 +1680,7 @@ namespace DxMessaging.Core
 
         /// <summary>Queues selected inactive handles without duplicating in-flight acceptance.</summary>
         /// <remarks>2026-11-11: Nested lifecycle and bus replay must not activate a registration already owned by an accepting frame.</remarks>
-        private void QueueMissingRegistrationsInOrder(List<MessageRegistrationHandle> activeRetargetHandles)
+        private void QueueMissingRegistrationsInOrder(HashSet<MessageRegistrationHandle> activeRetargetHandles)
         {
             List<StagedRegistration> queue = GetRegistrationReplayQueue();
             queue.Clear();
@@ -2186,7 +2182,7 @@ namespace DxMessaging.Core
             return _registrationReplayQueue ??= new List<StagedRegistration>();
         }
 
-        private void QueueActiveHandles(List<MessageRegistrationHandle> destination)
+        private void QueueActiveHandles(HashSet<MessageRegistrationHandle> destination)
         {
             for (int slotIndex = _registrationHead; 0 <= slotIndex; slotIndex = _slots[slotIndex].Next)
             {
@@ -2199,7 +2195,7 @@ namespace DxMessaging.Core
 
             if (_orphanDeregistrations != null)
             {
-                destination.AddRange(_orphanDeregistrations.Keys);
+                destination.UnionWith(_orphanDeregistrations.Keys);
             }
         }
 
@@ -2628,7 +2624,7 @@ namespace DxMessaging.Core
                 --_registrationDepth;
                 if (_registrationDepth == 0)
                 {
-                    Token._groupRegistrationsInFlight?.Remove(this);
+                    Token._groupRegistrationsInFlight?.Remove(Handle);
                 }
             }
 
@@ -2646,7 +2642,7 @@ namespace DxMessaging.Core
                     --_registrationDepth;
                     if (_registrationDepth == 0)
                     {
-                        Token._groupRegistrationsInFlight?.Remove(this);
+                        Token._groupRegistrationsInFlight?.Remove(Handle);
                     }
                 }
             }
