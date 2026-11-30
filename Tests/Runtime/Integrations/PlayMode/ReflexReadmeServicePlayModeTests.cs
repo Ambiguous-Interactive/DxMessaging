@@ -35,6 +35,7 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
             builder.RegisterType(typeof(ReflexReadmeService), Lifetime.Singleton, global::Reflex.Enums.Resolution.Lazy);
             Container container = builder.Build();
             ContainerSceneOwner sceneOwner = null;
+            Scene scene = default;
             MessageBus bus = container.Resolve<MessageBus>();
             ReflexReadmeService service = container.Resolve<ReflexReadmeService>();
             try
@@ -54,7 +55,7 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
                 independentMessage.Emit(independent);
                 Assert.That(service.StartsObserved, Is.EqualTo(1), "An independent bus must not deliver to the injected service.");
 
-                Scene scene = SceneManager.CreateScene("Reflex README DI scope");
+                scene = SceneManager.CreateScene("Reflex README DI scope");
                 Assert.That(scene.IsValid(), Is.True, "The fixture needs an owned scene.");
                 GameObject owner = new("Reflex README DI owner");
                 SceneManager.MoveGameObjectToScene(owner, scene);
@@ -78,6 +79,10 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
                 if (sceneOwner != null)
                 {
                     Object.DestroyImmediate(sceneOwner.gameObject);
+                }
+                if (scene.IsValid() && scene.isLoaded)
+                {
+                    SceneManager.UnloadSceneAsync(scene);
                 }
                 container?.Dispose();
             }

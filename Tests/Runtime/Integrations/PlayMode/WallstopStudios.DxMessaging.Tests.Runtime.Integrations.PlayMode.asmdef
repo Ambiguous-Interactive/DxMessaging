@@ -12,7 +12,7 @@
   "versionDefines": [
     {
       "name": "com.gustavopsantos.reflex",
-      "expression": "0.0.1",
+      "expression": "14.0.0",
       "define": "REFLEX_PRESENT"
     }
   ],
