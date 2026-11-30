@@ -322,7 +322,7 @@ namespace DxMessaging.Editor
                 return -1;
             }
 
-            internal int PreviousLessThan(int position)
+            internal int PreviousLessThanIndex(int position)
             {
                 if (position < 0)
                 {
@@ -343,8 +343,10 @@ namespace DxMessaging.Editor
                         high = middle;
                     }
                 }
-                return 0 < low ? _lessThanPositions[low - 1] : -1;
+                return low - 1;
             }
+
+            internal int LessThanAt(int index) => _lessThanPositions[index];
 
             internal string NamespacePathAt(int position)
             {
@@ -5928,8 +5930,9 @@ namespace DxMessaging.Editor
         {
             string identifier = IdentifierValue(name);
             SourceIndex index = IndexFor(masked);
-            for (int open = index.PreviousLessThan(use - 1); 0 <= open; open = index.PreviousLessThan(open - 1))
+            for (int lessThan = index.PreviousLessThanIndex(use - 1); 0 <= lessThan; --lessThan)
             {
+                int open = index.LessThanAt(lessThan);
                 int nameEnd = PreviousNonWhitespace(masked, open - 1);
                 if (nameEnd < 0 || FindIdentifierStart(masked, nameEnd) < 0 || !HasTypeParameter(masked, open, identifier, out int close))
                 {
