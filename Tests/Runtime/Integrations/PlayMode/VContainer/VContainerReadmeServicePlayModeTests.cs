@@ -23,6 +23,12 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
     [Category("UnityRuntime")]
     public sealed class VContainerReadmeServicePlayModeTests
     {
+        private MessageBus _bus;
+        private IDisposable _container;
+        private ContainerSceneOwner _sceneOwner;
+        private Scene _scene;
+        private AsyncOperation _pendingUnload;
+
         [UnityTest]
         public IEnumerator ReadmeServiceUsesOnlyTheInjectedBusAndCleansUpOnSceneUnload()
         {
@@ -33,57 +39,70 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
             builder.RegisterMessageRegistrationBuilder();
             builder.Register<VContainerReadmeService>(Lifetime.Singleton);
             IObjectResolver resolver = builder.Build();
-            MessageBus bus = resolver.Resolve<MessageBus>();
+            _bus = resolver.Resolve<MessageBus>();
             VContainerReadmeService service = resolver.Resolve<VContainerReadmeService>();
-            IDisposable container = resolver;
-            ContainerSceneOwner sceneOwner = null;
-            Scene scene = default;
-            try
+            _container = resolver;
+
+            Assert.That(service.StartsObserved, Is.Zero, "A fresh service must have no delivery.");
+            Assert.That(_bus.RegisteredUntargeted, Is.Zero, "No registration may be active before documented startup.");
+
+            service.Initialize();
+            Assert.That(_bus.RegisteredUntargeted, Is.EqualTo(1), "Documented startup must activate one selected-bus registration.");
+            service.PublishGameStarted();
+            Assert.That(service.StartsObserved, Is.EqualTo(1), "The selected bus must deliver exactly one message.");
+
+            MessageBus independent = new();
+            VContainerGameStarted independentMessage = new();
+            independentMessage.Emit(independent);
+            Assert.That(service.StartsObserved, Is.EqualTo(1), "An independent bus must not deliver to the injected service.");
+
+            _scene = SceneManager.CreateScene("VContainer README DI scope");
+            Assert.That(_scene.IsValid(), Is.True, "The fixture needs an owned scene.");
+            GameObject owner = new("VContainer README DI owner");
+            SceneManager.MoveGameObjectToScene(owner, _scene);
+            _sceneOwner = owner.AddComponent<ContainerSceneOwner>();
+            _sceneOwner.Bind(_container);
+            _container = null;
+            yield return null;
+
+            _pendingUnload = SceneManager.UnloadSceneAsync(_scene);
+            Assert.That(_pendingUnload, Is.Not.Null, "Unity must start unloading the owned scene.");
+            yield return _pendingUnload;
+            Assert.That(!_scene.IsValid() || !_scene.isLoaded, Is.True, "Unity must finish unloading the owned scene.");
+            _pendingUnload = null;
+            _scene = default;
+
+            Assert.That(_bus.RegisteredUntargeted, Is.Zero, "Scene-owned container disposal must release the registration.");
+            service.PublishGameStarted();
+            Assert.That(service.StartsObserved, Is.EqualTo(1), "The disposed service must not receive another message.");
+            Object.DestroyImmediate(owner);
+            _sceneOwner = null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (_sceneOwner != null)
             {
-                Assert.That(service.StartsObserved, Is.Zero, "A fresh service must have no delivery.");
-                Assert.That(bus.RegisteredUntargeted, Is.Zero, "No registration may be active before documented startup.");
-
-                service.Initialize();
-                Assert.That(bus.RegisteredUntargeted, Is.EqualTo(1), "Documented startup must activate one selected-bus registration.");
-                service.PublishGameStarted();
-                Assert.That(service.StartsObserved, Is.EqualTo(1), "The selected bus must deliver exactly one message.");
-
-                MessageBus independent = new();
-                VContainerGameStarted independentMessage = new();
-                independentMessage.Emit(independent);
-                Assert.That(service.StartsObserved, Is.EqualTo(1), "An independent bus must not deliver to the injected service.");
-
-                scene = SceneManager.CreateScene("VContainer README DI scope");
-                Assert.That(scene.IsValid(), Is.True, "The fixture needs an owned scene.");
-                GameObject owner = new("VContainer README DI owner");
-                SceneManager.MoveGameObjectToScene(owner, scene);
-                sceneOwner = owner.AddComponent<ContainerSceneOwner>();
-                sceneOwner.Bind(container);
-                container = null;
-                yield return null;
-
-                AsyncOperation unload = SceneManager.UnloadSceneAsync(scene);
-                Assert.That(unload, Is.Not.Null, "Unity must start unloading the owned scene.");
-                yield return unload;
-                Assert.That(!scene.IsValid() || !scene.isLoaded, Is.True, "Unity must finish unloading the owned scene.");
-
-                Assert.That(bus.RegisteredUntargeted, Is.Zero, "Scene-owned container disposal must release the registration.");
-                service.PublishGameStarted();
-                Assert.That(service.StartsObserved, Is.EqualTo(1), "The disposed service must not receive another message.");
-                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(_sceneOwner.gameObject);
+                _sceneOwner = null;
             }
-            finally
+            if (_pendingUnload != null)
             {
-                if (sceneOwner != null)
-                {
-                    Object.DestroyImmediate(sceneOwner.gameObject);
-                }
-                if (scene.IsValid() && scene.isLoaded)
-                {
-                    SceneManager.UnloadSceneAsync(scene);
-                }
-                container?.Dispose();
+                yield return _pendingUnload;
+                _pendingUnload = null;
             }
+            if (_scene.IsValid() && _scene.isLoaded)
+            {
+                AsyncOperation unload = SceneManager.UnloadSceneAsync(_scene);
+                if (unload != null)
+                {
+                    yield return unload;
+                }
+            }
+            _scene = default;
+            _container?.Dispose();
+            _container = null;
         }
 
         private sealed class ContainerSceneOwner : MonoBehaviour

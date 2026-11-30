@@ -131,9 +131,8 @@ function resolveTestAssemblySelection(repoRoot, options) {
     if (entry.isForeign) {
       return false;
     }
-    // Provider lifecycle fixtures are PlayMode-only. They live in Editor-only
-    // assemblies so they can reference the Editor-scoped integration assemblies;
-    // their UnityTest coroutines cannot execute in EditMode.
+    // Provider lifecycle fixtures are PlayMode-only. Their UnityTest coroutines
+    // cannot execute in EditMode, and standalone selection must not build them.
     if (PLAY_MODE_INTEGRATION_NAME_REGEX.test(entry.name)) {
       return target === "playmode" && includeIntegrations;
     }
