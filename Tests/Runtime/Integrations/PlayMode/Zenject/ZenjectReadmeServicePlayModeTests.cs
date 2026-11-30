@@ -26,6 +26,7 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
         private GameObject _contextObject;
         private Scene _scene;
         private AsyncOperation _pendingUnload;
+        private bool _ownsProjectContext;
 
         [UnityTest]
         public IEnumerator ReadmeServiceUsesOnlyTheInjectedBusAndCleansUpOnSceneUnload()
@@ -39,6 +40,7 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
             ZenjectReadmeInstaller installer = _contextObject.AddComponent<ZenjectReadmeInstaller>();
             SceneContext context = SceneContext.CreateComponent<SceneContext>(_contextObject);
             context.Installers = new[] { installer };
+            _ownsProjectContext = !ProjectContext.HasInstance;
             context.Run();
             _bus = context.Container.Resolve<MessageBus>();
             ZenjectReadmeService service = context.Container.Resolve<ZenjectReadmeService>();
@@ -64,6 +66,7 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
             _pendingUnload = null;
             _scene = default;
             _contextObject = null;
+            CleanupProjectContext();
 
             Assert.That(_bus.RegisteredUntargeted, Is.Zero, "Scene-owned container disposal must release the registration.");
             service.PublishGameStarted();
@@ -92,6 +95,16 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
                 }
             }
             _scene = default;
+            CleanupProjectContext();
+        }
+
+        private void CleanupProjectContext()
+        {
+            if (_ownsProjectContext && ProjectContext.HasInstance)
+            {
+                Object.DestroyImmediate(ProjectContext.Instance.gameObject);
+            }
+            _ownsProjectContext = false;
         }
     }
 
