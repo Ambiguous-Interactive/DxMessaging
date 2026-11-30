@@ -224,7 +224,7 @@ namespace DxMessaging.Core.Messages
                     object parameter = parameters[i];
                     if (parameter == null)
                     {
-                        throw new ArgumentNullException($"Parameter at index {i} is null, cannot resolve type!");
+                        throw new ArgumentNullException(FormattableString.Invariant($"Parameter at index {i} is null, cannot resolve type!"));
                     }
                     parameterTypes[i] = parameter.GetType();
                 }

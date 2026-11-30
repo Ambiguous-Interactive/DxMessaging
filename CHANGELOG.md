@@ -31,6 +31,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Speed up the 3.x fast-handler upgrade preview by indexing each masked source's namespaces and type declarations once within an analysis, so repeated identifier lookups no longer
+  rescan the whole file ([#872](https://github.com/Ambiguous-Interactive/DxMessaging/issues/872)).
+- Remove repeated linear membership scans from registration-group enrollment, in-flight group ownership and active bus retargeting, and reuse the existing priority-dictionary
+  membership instead of scanning the mirrored priority list, so large groups and retargets scale with registration count instead of quadratically
+  ([#870](https://github.com/Ambiguous-Interactive/DxMessaging/issues/870)).
 - **BREAKING:** Add a direct `WallstopStudios.DxMessaging.Attributes` reference to Unity assembly definitions that use public DxMessaging attributes. Namespaces stay unchanged; see
   the [4.0 migration guide](https://ambiguous-interactive.github.io/DxMessaging/guides/migration-guide/#reference-the-dedicated-attributes-assembly).
 - Correct IntelliSense summaries and references, including cache enumeration, bus reset behavior, global observer message and context parameters, empty-bus debug logging, and

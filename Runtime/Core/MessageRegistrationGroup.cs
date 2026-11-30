@@ -12,8 +12,17 @@ namespace DxMessaging.Core
     /// </remarks>
     public sealed class MessageRegistrationGroup : IDisposable
     {
+        /*
+            Duplicate-enrollment is rejected before the ordered list grows. A List<T>.Contains
+            scan per Add made enrolling N handles O(N^2); small groups keep the allocation-free
+            list scan, and the first threshold crossing materializes one membership set for
+            O(1) duplicate checks at every larger size. The list remains the cleanup order.
+        */
+        private const int MembershipSetThreshold = 8;
+
         private MessageRegistrationToken _token;
         private readonly List<MessageRegistrationHandle> _handles = new List<MessageRegistrationHandle>();
+        private HashSet<MessageRegistrationHandle> _membership;
         private bool _closed;
         private bool _disposing;
 
@@ -46,10 +55,24 @@ namespace DxMessaging.Core
                 throw new ArgumentException("Register the handle on this group's token before adding it.", nameof(handle));
             }
             _token.TrackGroupRegistration(handle);
-            if (!_handles.Contains(handle))
+            if (_membership != null)
             {
-                _handles.Add(handle);
+                if (_membership.Add(handle))
+                {
+                    _handles.Add(handle);
+                }
+                return handle;
             }
+            if (_handles.Contains(handle))
+            {
+                return handle;
+            }
+            if (_handles.Count == MembershipSetThreshold)
+            {
+                _membership = new HashSet<MessageRegistrationHandle>(_handles);
+            }
+            _handles.Add(handle);
+            _membership?.Add(handle);
             return handle;
         }
 
@@ -106,7 +129,16 @@ namespace DxMessaging.Core
                 _handles.RemoveRange(remaining, _handles.Count - remaining);
                 if (remaining == 0)
                 {
+                    _membership = null;
                     _token = null;
+                }
+                else if (_membership != null)
+                {
+                    _membership.Clear();
+                    for (int i = 0; i < remaining; ++i)
+                    {
+                        _membership.Add(_handles[i]);
+                    }
                 }
             }
             finally

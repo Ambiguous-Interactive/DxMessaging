@@ -197,6 +197,22 @@ end_of_line = lf
 indent_style = space
 indent_size = 2
 
+# Curated Meziantou.Analyzer rules. MeziantouAnalysisMode=None disables the rest of the pack;
+# each adopted rule below fails the build, and the current tree is clean under the full set.
+# See the static analysis section in CONTRIBUTING.md for the adoption rule.
+[*.cs]
+dotnet_diagnostic.MA0002.severity = error
+dotnet_diagnostic.MA0009.severity = error
+dotnet_diagnostic.MA0011.severity = error
+dotnet_diagnostic.MA0024.severity = error
+dotnet_diagnostic.MA0065.severity = error
+dotnet_diagnostic.MA0066.severity = error
+dotnet_diagnostic.MA0074.severity = error
+dotnet_diagnostic.MA0075.severity = error
+dotnet_diagnostic.MA0076.severity = error
+dotnet_diagnostic.MA0082.severity = error
+dotnet_diagnostic.MA0150.severity = error
+
 # Developer-local CI analyzer exceptions for deliberate Editor implementation patterns.
 [Editor/CustomEditors/MessageAwareComponentInspectorOverlay.cs]
 dotnet_diagnostic.S3241.severity = none

@@ -6,6 +6,7 @@ namespace DxMessaging.Editor
     using System.Globalization;
     using System.IO;
     using System.Linq;
+    using System.Runtime.CompilerServices;
     using System.Security.Cryptography;
     using System.Text;
     using System.Text.RegularExpressions;
@@ -234,6 +235,319 @@ namespace DxMessaging.Editor
             RegexOptions.CultureInvariant,
             TimeSpan.FromSeconds(1)
         );
+
+        /*
+            A single editor analysis reuses one masked source string for many helper calls.
+            Cache the regex scans and the declaration spans for that source so each use does
+            not rescan the whole file. The weak table keys on the source object, so an entry
+            lives only while its source is still referenced.
+        */
+        private static readonly ConditionalWeakTable<string, SourceIndex> SourceIndexes = new();
+
+        private static SourceIndex IndexFor(string source) => SourceIndexes.GetValue(source, static value => new SourceIndex(value));
+
+        private static MatchCollection TypeDeclarations(string source) => IndexFor(source).TypeDeclarationMatches;
+
+        private static MatchCollection NamespaceDeclarations(string source) => IndexFor(source).NamespaceDeclarationMatches;
+
+        private sealed class SourceIndex
+        {
+            private static readonly char[] TypeBodyDelimiters = { '{', ';' };
+
+            private readonly string _source;
+            private List<TypeBody> _typeBodies;
+            private List<TypeBody> _containingBodies;
+            private int[] _containingParents;
+            private List<int> _lessThanPositions;
+            private List<NamespaceSpan> _namespaces;
+            private List<NamespaceSpan> _orderedNamespaces;
+            private int[] _namespaceParents;
+            private Dictionary<int, TypeBody> _typeByBodyStart;
+            private Dictionary<int, TypeBody> _typeByNameEnd;
+
+            internal SourceIndex(string source)
+            {
+                _source = source;
+                TypeDeclarationMatches = TypeDeclarationRegex.Matches(source);
+                NamespaceDeclarationMatches = NamespaceDeclarationRegex.Matches(source);
+            }
+
+            internal MatchCollection TypeDeclarationMatches { get; }
+
+            internal MatchCollection NamespaceDeclarationMatches { get; }
+
+            internal IReadOnlyList<TypeBody> TypeBodies => _typeBodies ??= BuildTypeBodies();
+
+            internal IReadOnlyList<NamespaceSpan> Namespaces => _namespaces ??= BuildNamespaces();
+
+            internal bool TryGetTypeByBodyStart(int bodyStart, out TypeBody body)
+            {
+                EnsureTypeMaps();
+                return _typeByBodyStart.TryGetValue(bodyStart, out body);
+            }
+
+            internal bool TryGetTypeByNameEnd(int nameEnd, out TypeBody body)
+            {
+                EnsureTypeMaps();
+                return _typeByNameEnd.TryGetValue(nameEnd, out body);
+            }
+
+            internal int ContainingTypeStart(int position)
+            {
+                EnsureContainingBodies();
+                int low = 0;
+                int high = _containingBodies.Count;
+                while (low < high)
+                {
+                    int middle = low + ((high - low) >> 1);
+                    if (_containingBodies[middle].Open < position)
+                    {
+                        low = middle + 1;
+                    }
+                    else
+                    {
+                        high = middle;
+                    }
+                }
+
+                int index = low - 1;
+                while (0 <= index)
+                {
+                    if (position <= _containingBodies[index].Close)
+                    {
+                        return _containingBodies[index].Open;
+                    }
+                    index = _containingParents[index];
+                }
+                return -1;
+            }
+
+            internal int PreviousLessThanIndex(int position)
+            {
+                if (position < 0)
+                {
+                    return -1;
+                }
+                _lessThanPositions ??= BuildLessThanPositions();
+                int low = 0;
+                int high = _lessThanPositions.Count;
+                while (low < high)
+                {
+                    int middle = low + ((high - low) >> 1);
+                    if (_lessThanPositions[middle] <= position)
+                    {
+                        low = middle + 1;
+                    }
+                    else
+                    {
+                        high = middle;
+                    }
+                }
+                return low - 1;
+            }
+
+            internal int LessThanAt(int index) => _lessThanPositions[index];
+
+            internal string NamespacePathAt(int position)
+            {
+                EnsureNamespaceParents();
+                int low = 0;
+                int high = _orderedNamespaces.Count;
+                while (low < high)
+                {
+                    int middle = low + ((high - low) >> 1);
+                    NamespaceSpan span = _orderedNamespaces[middle];
+                    if (span.Index + span.Length <= position)
+                    {
+                        low = middle + 1;
+                    }
+                    else
+                    {
+                        high = middle;
+                    }
+                }
+
+                List<string> parts = new();
+                int index = low - 1;
+                while (0 <= index)
+                {
+                    NamespaceSpan span = _orderedNamespaces[index];
+                    if (position < span.End)
+                    {
+                        parts.Add(span.Part);
+                    }
+                    index = _namespaceParents[index];
+                }
+                parts.Reverse();
+                return string.Join(".", parts);
+            }
+
+            private List<TypeBody> BuildTypeBodies()
+            {
+                List<TypeBody> bodies = new();
+                foreach (Match declaration in TypeDeclarationMatches)
+                {
+                    Group name = declaration.Groups["name"];
+                    int delimiter = _source.IndexOfAny(TypeBodyDelimiters, declaration.Index + declaration.Length);
+                    int open = 0 <= delimiter && _source[delimiter] == '{' ? delimiter : -1;
+                    int semicolon = 0 <= delimiter && _source[delimiter] == ';' ? delimiter : -1;
+                    int close = open < 0 ? -1 : FindMatching(_source, open, '{', '}');
+                    bodies.Add(new TypeBody(declaration, open, semicolon, close, name.Index + name.Length));
+                }
+                return bodies;
+            }
+
+            private List<NamespaceSpan> BuildNamespaces()
+            {
+                List<NamespaceSpan> spans = new();
+                foreach (Match declaration in NamespaceDeclarationMatches)
+                {
+                    int delimiter = declaration.Index + declaration.Length - 1;
+                    if (delimiter < 0)
+                    {
+                        continue;
+                    }
+                    int end = _source[delimiter] == ';' ? int.MaxValue : FindMatching(_source, delimiter, '{', '}');
+                    spans.Add(new NamespaceSpan(declaration.Index, declaration.Length, end, NormalizeNamespacePath(declaration.Groups["path"].Value)));
+                }
+                return spans;
+            }
+
+            private void EnsureTypeMaps()
+            {
+                if (_typeByBodyStart != null)
+                {
+                    return;
+                }
+                Dictionary<int, TypeBody> byBodyStart = new();
+                Dictionary<int, TypeBody> byNameEnd = new();
+                foreach (TypeBody body in TypeBodies)
+                {
+                    if (0 <= body.Open && !byBodyStart.ContainsKey(body.Open))
+                    {
+                        byBodyStart.Add(body.Open, body);
+                    }
+                    if (!byNameEnd.ContainsKey(body.NameEnd))
+                    {
+                        byNameEnd.Add(body.NameEnd, body);
+                    }
+                }
+                _typeByBodyStart = byBodyStart;
+                _typeByNameEnd = byNameEnd;
+            }
+
+            private void EnsureContainingBodies()
+            {
+                if (_containingBodies != null)
+                {
+                    return;
+                }
+                List<TypeBody> bodies = new();
+                foreach (TypeBody body in TypeBodies)
+                {
+                    if (body.Open < 0 || body.Close < 0)
+                    {
+                        continue;
+                    }
+                    if (0 <= body.Semicolon && body.Semicolon < body.Open)
+                    {
+                        continue;
+                    }
+                    bodies.Add(body);
+                }
+                bodies.Sort(static (left, right) => left.Open.CompareTo(right.Open));
+                int[] parents = new int[bodies.Count];
+                Stack<int> openBodies = new();
+                for (int index = 0; index < bodies.Count; ++index)
+                {
+                    while (0 < openBodies.Count && bodies[openBodies.Peek()].Close <= bodies[index].Open)
+                    {
+                        openBodies.Pop();
+                    }
+                    parents[index] = 0 < openBodies.Count ? openBodies.Peek() : -1;
+                    openBodies.Push(index);
+                }
+                _containingBodies = bodies;
+                _containingParents = parents;
+            }
+
+            private List<int> BuildLessThanPositions()
+            {
+                List<int> positions = new();
+                for (int index = 0; index < _source.Length; ++index)
+                {
+                    if (_source[index] == '<')
+                    {
+                        positions.Add(index);
+                    }
+                }
+                return positions;
+            }
+
+            private void EnsureNamespaceParents()
+            {
+                if (_orderedNamespaces != null)
+                {
+                    return;
+                }
+                List<NamespaceSpan> spans = new(Namespaces);
+                spans.Sort(static (left, right) => left.Index.CompareTo(right.Index));
+                int[] parents = new int[spans.Count];
+                Stack<int> openNamespaces = new();
+                for (int index = 0; index < spans.Count; ++index)
+                {
+                    while (0 < openNamespaces.Count && spans[openNamespaces.Peek()].End <= spans[index].Index)
+                    {
+                        openNamespaces.Pop();
+                    }
+                    parents[index] = 0 < openNamespaces.Count ? openNamespaces.Peek() : -1;
+                    openNamespaces.Push(index);
+                }
+                _orderedNamespaces = spans;
+                _namespaceParents = parents;
+            }
+        }
+
+        private readonly struct TypeBody
+        {
+            internal TypeBody(Match declaration, int open, int semicolon, int close, int nameEnd)
+            {
+                Declaration = declaration;
+                Open = open;
+                Semicolon = semicolon;
+                Close = close;
+                NameEnd = nameEnd;
+            }
+
+            internal Match Declaration { get; }
+
+            internal int Open { get; }
+
+            internal int Semicolon { get; }
+
+            internal int Close { get; }
+
+            internal int NameEnd { get; }
+        }
+
+        private readonly struct NamespaceSpan
+        {
+            internal NamespaceSpan(int index, int length, int end, string part)
+            {
+                Index = index;
+                Length = length;
+                End = end;
+                Part = part;
+            }
+
+            internal int Index { get; }
+
+            internal int Length { get; }
+
+            internal int End { get; }
+
+            internal string Part { get; }
+        }
 
         [MenuItem(MenuPath)]
         private static void UpgradeProject()
@@ -1480,8 +1794,7 @@ namespace DxMessaging.Editor
                         return (namespaces, true);
                     }
                     int[] componentPositions = component
-                        ? TypeDeclarationRegex
-                            .Matches(masked)
+                        ? TypeDeclarations(masked)
                             .Cast<Match>()
                             .Where(match => IdentifierValue(match.Groups["name"].Value) == "MessageAwareComponent" && NamespaceAt(masked, match.Index) == "DxMessaging.Unity")
                             .Select(match => match.Index)
@@ -1596,8 +1909,7 @@ namespace DxMessaging.Editor
                     string declarations = metadata.UncertainDirectivePosition == null ? masked : source;
                     bool mayChangeType = component
                         ? HasConditionalComponentSurface(declarations, metadata, stringOptIn) || HasConditionalComponentTypes(provider, declarations, metadata)
-                        : TypeDeclarationRegex
-                            .Matches(declarations)
+                        : TypeDeclarations(declarations)
                             .Cast<Match>()
                             .Any(declaration => IdentifierValue(declaration.Groups["name"].Value) is "MessageRegistrationToken" or "MessageHandler");
                     if (mayChangeType || Regex.IsMatch(declarations, @"(?<![\w@])global\s+using\b", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
@@ -1613,7 +1925,7 @@ namespace DxMessaging.Editor
             {
                 bool Overlaps(int start, int end) => metadata.UncertainBranches.Exists(branch => branch.Start < end && start < branch.Start + branch.Length);
 
-                foreach (Match definition in TypeDeclarationRegex.Matches(code))
+                foreach (Match definition in TypeDeclarations(code))
                 {
                     if (!ComponentBindingTypeNames.Contains(IdentifierValue(definition.Groups["name"].Value)))
                     {
@@ -1624,8 +1936,7 @@ namespace DxMessaging.Editor
                         return true;
                     }
 
-                    bool conditionalNamespace = NamespaceDeclarationRegex
-                        .Matches(code)
+                    bool conditionalNamespace = NamespaceDeclarations(code)
                         .Cast<Match>()
                         .TakeWhile(candidate => candidate.Index < definition.Index)
                         .Any(candidate =>
@@ -1651,7 +1962,7 @@ namespace DxMessaging.Editor
             {
                 bool Overlaps(int start, int end) => metadata.UncertainBranches.Exists(branch => branch.Start < end && start < branch.Start + branch.Length);
 
-                foreach (Match declaration in TypeDeclarationRegex.Matches(declarations))
+                foreach (Match declaration in TypeDeclarations(declarations))
                 {
                     if (IdentifierValue(declaration.Groups["name"].Value) != "MessageAwareComponent")
                     {
@@ -2292,8 +2603,7 @@ namespace DxMessaging.Editor
                 (
                     opaque
                         ? IdentifierUseRegex.Matches(code).Cast<Match>().Select(token => IdentifierValue(token.Value))
-                        : TypeDeclarationRegex
-                            .Matches(code)
+                        : TypeDeclarations(code)
                             .Cast<Match>()
                             .Concat(DelegateTypeDeclarationRegex.Matches(code).Cast<Match>())
                             .Select(declaration => IdentifierValue(declaration.Groups["name"].Value))
@@ -3120,7 +3430,7 @@ namespace DxMessaging.Editor
             }
             else
             {
-                foreach (Match declaration in NamespaceDeclarationRegex.Matches(masked))
+                foreach (Match declaration in NamespaceDeclarations(masked))
                 {
                     int boundary = declaration.Index + declaration.Length - 1;
                     if (directive <= boundary)
@@ -3795,8 +4105,7 @@ namespace DxMessaging.Editor
             {
                 return null;
             }
-            var types = TypeDeclarationRegex
-                .Matches(masked)
+            var types = TypeDeclarations(masked)
                 .Cast<Match>()
                 .Select(match =>
                     (Name: IdentifierValue(match.Groups["name"].Value), HeaderStart: match.Index + match.Length, BodyStart: masked.IndexOf('{', match.Index + match.Length))
@@ -4117,16 +4426,7 @@ namespace DxMessaging.Editor
 
         private static bool TypeScopeIsPartial(string masked, int typeStart)
         {
-            Match declaration = null;
-            foreach (Match match in TypeDeclarationRegex.Matches(masked))
-            {
-                int open = masked.IndexOf('{', match.Index + match.Length);
-                if (open != typeStart)
-                {
-                    continue;
-                }
-                declaration = match;
-            }
+            Match declaration = FindTypeDeclaration(masked, typeStart);
             if (declaration == null)
             {
                 return false;
@@ -4319,7 +4619,7 @@ namespace DxMessaging.Editor
 
         private static bool TypeIsUnconditionallySealed(string masked, int typeStart, SourceMetadata metadata)
         {
-            foreach (Match declaration in TypeDeclarationRegex.Matches(masked))
+            foreach (Match declaration in TypeDeclarations(masked))
             {
                 if (masked.IndexOf('{', declaration.Index + declaration.Length) != typeStart)
                 {
@@ -4378,12 +4678,7 @@ namespace DxMessaging.Editor
             {
                 Group type = declaration.Groups["type"];
                 string typeName = IdentifierValue(type.Value);
-                Match[] typeDeclarations = TypeDeclarationRegex
-                    .Matches(masked)
-                    .Cast<Match>()
-                    .Where(match => IdentifierValue(match.Groups["name"].Value) == typeName)
-                    .Take(2)
-                    .ToArray();
+                Match[] typeDeclarations = TypeDeclarations(masked).Cast<Match>().Where(match => IdentifierValue(match.Groups["name"].Value) == typeName).Take(2).ToArray();
                 if (
                     !IsRootTypeQualifier(masked, type.Index)
                     || ContainsNamespaceAlias(masked, typeName)
@@ -4526,34 +4821,7 @@ namespace DxMessaging.Editor
             return FindContainingTypeStart(masked, usagePosition) + ":" + methodName;
         }
 
-        private static int FindContainingTypeStart(string masked, int position)
-        {
-            int containingStart = -1;
-            foreach (Match match in TypeDeclarationRegex.Matches(masked))
-            {
-                if (position <= match.Index)
-                {
-                    break;
-                }
-
-                int open = masked.IndexOf('{', match.Index + match.Length);
-                if (open < 0 || position <= open)
-                {
-                    continue;
-                }
-                int semicolon = masked.IndexOf(';', match.Index + match.Length);
-                if (0 <= semicolon && semicolon < open)
-                {
-                    continue;
-                }
-                int close = FindMatching(masked, open, '{', '}');
-                if (position <= close && containingStart < open)
-                {
-                    containingStart = open;
-                }
-            }
-            return containingStart;
-        }
+        private static int FindContainingTypeStart(string masked, int position) => IndexFor(masked).ContainingTypeStart(position);
 
         private static string GetTypeHeader(string masked, int typeStart)
         {
@@ -4567,7 +4835,7 @@ namespace DxMessaging.Editor
         }
 
         private static Match FindTypeDeclaration(string masked, int typeStart) =>
-            typeStart < 0 ? null : TypeDeclarationRegex.Matches(masked).Cast<Match>().FirstOrDefault(match => masked.IndexOf('{', match.Index + match.Length) == typeStart);
+            typeStart < 0 || !IndexFor(masked).TryGetTypeByBodyStart(typeStart, out TypeBody body) ? null : body.Declaration;
 
         private static bool TypeScopeDerivesFromMessageAwareComponent(string masked, int typeScopeStart, SourceMetadata metadata)
         {
@@ -4575,33 +4843,29 @@ namespace DxMessaging.Editor
             {
                 return false;
             }
-            foreach (Match match in TypeDeclarationRegex.Matches(masked))
+            Match match = FindTypeDeclaration(masked, typeScopeStart);
+            if (match == null)
             {
-                int open = masked.IndexOf('{', match.Index + match.Length);
-                if (open != typeScopeStart)
-                {
-                    continue;
-                }
-                int baseListStart = match.Index + match.Length;
-                Match directBase = Regex.Match(
-                    masked.Substring(baseListStart, typeScopeStart - baseListStart),
-                    @"\A\s*:\s*(?<qualified>(?<global>global\s*::\s*)?DxMessaging\s*\.\s*Unity\s*\.\s*)?MessageAwareComponent\s*(?=,|\bwhere\b|\z)",
-                    RegexOptions.CultureInvariant,
-                    TimeSpan.FromSeconds(1)
-                );
-                if (!directBase.Success || metadata.UncertainBranches.Exists(branch => branch.Start < typeScopeStart && match.Index < branch.Start + branch.Length))
-                {
-                    return false;
-                }
-                const string PackageType = "DxMessaging.Unity.MessageAwareComponent";
-                string spelling = directBase.Groups["qualified"].Success ? PackageType : "MessageAwareComponent";
-                if (directBase.Groups["global"].Success)
-                {
-                    spelling = "global::" + PackageType;
-                }
-                return IsKnownType(masked, metadata, spelling, PackageType, baseListStart + directBase.Index);
+                return false;
             }
-            return false;
+            int baseListStart = match.Index + match.Length;
+            Match directBase = Regex.Match(
+                masked.Substring(baseListStart, typeScopeStart - baseListStart),
+                @"\A\s*:\s*(?<qualified>(?<global>global\s*::\s*)?DxMessaging\s*\.\s*Unity\s*\.\s*)?MessageAwareComponent\s*(?=,|\bwhere\b|\z)",
+                RegexOptions.CultureInvariant,
+                TimeSpan.FromSeconds(1)
+            );
+            if (!directBase.Success || metadata.UncertainBranches.Exists(branch => branch.Start < typeScopeStart && match.Index < branch.Start + branch.Length))
+            {
+                return false;
+            }
+            const string PackageType = "DxMessaging.Unity.MessageAwareComponent";
+            string spelling = directBase.Groups["qualified"].Success ? PackageType : "MessageAwareComponent";
+            if (directBase.Groups["global"].Success)
+            {
+                spelling = "global::" + PackageType;
+            }
+            return IsKnownType(masked, metadata, spelling, PackageType, baseListStart + directBase.Index);
         }
 
         private static IEnumerable<(Match Directive, string Path)> CompilationUnitNamespaceImports(string masked, MatchCollection directives)
@@ -5541,8 +5805,7 @@ namespace DxMessaging.Editor
             }
             int typeArity = generic < 0 ? 0 : ReadTypeArity(type, generic);
             string simpleName = name.Substring(name.LastIndexOf('.') + 1);
-            Match[] declarations = TypeDeclarationRegex
-                .Matches(masked)
+            Match[] declarations = TypeDeclarations(masked)
                 .Cast<Match>()
                 .Where(declaration => IdentifierValue(declaration.Groups["name"].Value) == simpleName && DeclarationArity(masked, declaration) == typeArity)
                 .Take(2)
@@ -5666,8 +5929,10 @@ namespace DxMessaging.Editor
         private static int FindTypeParameterDeclaration(string masked, string name, int use)
         {
             string identifier = IdentifierValue(name);
-            for (int open = 0 < use ? masked.LastIndexOf('<', use - 1) : -1; 0 <= open; open = 0 < open ? masked.LastIndexOf('<', open - 1) : -1)
+            SourceIndex index = IndexFor(masked);
+            for (int lessThan = index.PreviousLessThanIndex(use - 1); 0 <= lessThan; --lessThan)
             {
+                int open = index.LessThanAt(lessThan);
                 int nameEnd = PreviousNonWhitespace(masked, open - 1);
                 if (nameEnd < 0 || FindIdentifierStart(masked, nameEnd) < 0 || !HasTypeParameter(masked, open, identifier, out int close))
                 {
@@ -5688,19 +5953,13 @@ namespace DxMessaging.Editor
                     }
                 }
 
-                foreach (Match declaration in TypeDeclarationRegex.Matches(masked))
+                if (index.TryGetTypeByNameEnd(nameEnd + 1, out TypeBody declaration))
                 {
-                    Group type = declaration.Groups["name"];
-                    if (type.Index + type.Length != nameEnd + 1)
-                    {
-                        continue;
-                    }
                     int body = masked.IndexOf('{', close + 1);
-                    if (0 <= body && body < use && use < FindMatching(masked, body, '{', '}'))
+                    if (0 <= body && body < use && use < (body == declaration.Open ? declaration.Close : FindMatching(masked, body, '{', '}')))
                     {
                         return open;
                     }
-                    break;
                 }
             }
             return -1;
@@ -5793,23 +6052,7 @@ namespace DxMessaging.Editor
                 && IsKnownType(masked, metadata, spelling.Substring(0, generic), marker, use, arity: 1);
         }
 
-        private static string NamespaceAt(string masked, int position)
-        {
-            List<string> parts = new();
-            foreach (Match declaration in NamespaceDeclarationRegex.Matches(masked))
-            {
-                if (position < declaration.Index + declaration.Length)
-                {
-                    break;
-                }
-                int delimiter = declaration.Index + declaration.Length - 1;
-                if (masked[delimiter] == ';' || position < FindMatching(masked, delimiter, '{', '}'))
-                {
-                    parts.Add(NormalizeNamespacePath(declaration.Groups["path"].Value));
-                }
-            }
-            return string.Join(".", parts);
-        }
+        private static string NamespaceAt(string masked, int position) => IndexFor(masked).NamespacePathAt(position);
 
         private static string NormalizeNamespacePath(string path) => string.Join(".", IdentifierUseRegex.Matches(path).Cast<Match>().Select(part => IdentifierValue(part.Value)));
 
@@ -6990,7 +7233,7 @@ namespace DxMessaging.Editor
         private static string FindPossibleAliasOwnerUse(string masked, SourceMetadata metadata, int propertyUse)
         {
             int owner = FindContainingTypeStart(masked, propertyUse);
-            foreach (Match declaration in TypeDeclarationRegex.Matches(masked))
+            foreach (Match declaration in TypeDeclarations(masked))
             {
                 if (masked.IndexOf('{', declaration.Index + declaration.Length) != owner)
                 {
@@ -8989,9 +9232,8 @@ namespace DxMessaging.Editor
                 Stack<(int End, string Path)> enclosingTypes = new();
                 Stack<(int End, string Path)> enclosingNamespaces = new();
                 int namespaceIndex = 0;
-                MatchCollection namespaces = NamespaceDeclarationRegex.Matches(masked);
-                IEnumerable<Match> declarations = TypeDeclarationRegex
-                    .Matches(masked)
+                MatchCollection namespaces = NamespaceDeclarations(masked);
+                IEnumerable<Match> declarations = TypeDeclarations(masked)
                     .Cast<Match>()
                     .Concat(DelegateTypeDeclarationRegex.Matches(masked).Cast<Match>())
                     .OrderBy(declaration => declaration.Index);
@@ -9167,7 +9409,7 @@ namespace DxMessaging.Editor
                     imports.Add((new TextSpan(0, masked.Length), string.Empty, path, true, null));
                 }
 
-                foreach (Match declaration in NamespaceDeclarationRegex.Matches(masked))
+                foreach (Match declaration in NamespaceDeclarations(masked))
                 {
                     int boundary = declaration.Index + declaration.Length - 1;
                     bool fileScoped = masked[boundary] == ';';
@@ -9248,8 +9490,7 @@ namespace DxMessaging.Editor
                 {
                     shadows =
                         HasTypeOrAliasDeclaration(masked, name)
-                        || NamespaceDeclarationRegex
-                            .Matches(masked)
+                        || NamespaceDeclarations(masked)
                             .Cast<Match>()
                             .Any(declaration => IdentifierUseRegex.Matches(declaration.Groups["path"].Value).Cast<Match>().Any(part => IdentifierValue(part.Value) == name));
                     _namespaceShadows.Add(name, shadows);

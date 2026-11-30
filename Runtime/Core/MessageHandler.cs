@@ -2876,12 +2876,14 @@ namespace DxMessaging.Core
             {
                 if (_slots.Length != TypedSlotIndex.Length)
                 {
-                    throw new InvalidOperationException($"_slots length is {_slots.Length} but TypedSlotIndex.Length is {TypedSlotIndex.Length}.");
+                    throw new InvalidOperationException(FormattableString.Invariant($"_slots length is {_slots.Length} but TypedSlotIndex.Length is {TypedSlotIndex.Length}."));
                 }
                 int expectedGlobalSlotCount = typeof(T) == typeof(IMessage) ? TypedGlobalSlotIndex.Length : 0;
                 if (_globalSlots.Length != expectedGlobalSlotCount)
                 {
-                    throw new InvalidOperationException($"_globalSlots length is {_globalSlots.Length} but the expected length for {typeof(T)} is {expectedGlobalSlotCount}.");
+                    throw new InvalidOperationException(
+                        FormattableString.Invariant($"_globalSlots length is {_globalSlots.Length} but the expected length for {typeof(T)} is {expectedGlobalSlotCount}.")
+                    );
                 }
                 /*
                     Lazy registration writers update the slot arrays; this assertion still
@@ -2894,7 +2896,9 @@ namespace DxMessaging.Core
                     if (_slots[i] != null)
                     {
                         throw new InvalidOperationException(
-                            $"_slots[{i}] is non-null at construction; expected null per TypedSlotIndex because slots populate lazily on first registration."
+                            FormattableString.Invariant(
+                                $"_slots[{i}] is non-null at construction; expected null per TypedSlotIndex because slots populate lazily on first registration."
+                            )
                         );
                     }
                 }
@@ -2903,7 +2907,9 @@ namespace DxMessaging.Core
                     if (_globalSlots[i] != null)
                     {
                         throw new InvalidOperationException(
-                            $"_globalSlots[{i}] is non-null at construction; expected null per TypedGlobalSlotIndex because slots populate lazily on first registration."
+                            FormattableString.Invariant(
+                                $"_globalSlots[{i}] is non-null at construction; expected null per TypedGlobalSlotIndex because slots populate lazily on first registration."
+                            )
                         );
                     }
                 }
@@ -6232,10 +6238,22 @@ namespace DxMessaging.Core
                 object flatInvoker = null
             )
             {
-                if (!handlers.TryGetValue(priority, out IHandlerActionCache erasedCache) || erasedCache is not HandlerActionCache<TU> cache)
+                /*
+                    Capture priority membership from the dictionary that already owns
+                    the key rather than scanning orderedPriorities. The list mirrors
+                    this dictionary, so the second and later registrations at an
+                    existing priority must not pay an O(priority-count) Contains.
+                */
+                bool newPriority = !handlers.TryGetValue(priority, out IHandlerActionCache erasedCache);
+                HandlerActionCache<TU> cache;
+                if (newPriority || erasedCache is not HandlerActionCache<TU> typedCache)
                 {
                     cache = new HandlerActionCache<TU>();
                     handlers[priority] = cache;
+                }
+                else
+                {
+                    cache = typedCache;
                 }
 
                 if (!cache.entries.TryGetValue(originalHandler, out HandlerActionCache<TU>.Entry entry))
@@ -6252,7 +6270,7 @@ namespace DxMessaging.Core
                 cache.version++;
                 TypedSlot<T> slot = FindPrioritySlot(handlers);
 
-                if (slot != null && !slot.orderedPriorities.Contains(priority))
+                if (slot != null && newPriority)
                 {
                     slot.orderedPriorities.Add(priority);
                 }

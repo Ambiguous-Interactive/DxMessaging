@@ -1194,14 +1194,10 @@ namespace DxMessaging.Core.MessageBus
 
         private static void RegisterForIdleSweeps(MessageBus bus)
         {
-            for (int i = IdleSweepBuses.Count - 1; 0 <= i; --i)
+            IdleSweepBuses.RemoveAll(static reference => !reference.TryGetTarget(out _));
+            for (int i = 0; i < IdleSweepBuses.Count; i++)
             {
-                if (!IdleSweepBuses[i].TryGetTarget(out MessageBus existing))
-                {
-                    IdleSweepBuses.RemoveAt(i);
-                    continue;
-                }
-                if (ReferenceEquals(existing, bus))
+                if (IdleSweepBuses[i].TryGetTarget(out MessageBus existing) && ReferenceEquals(existing, bus))
                 {
                     return;
                 }
@@ -1233,11 +1229,9 @@ namespace DxMessaging.Core.MessageBus
                 if (IdleSweepBuses[i].TryGetTarget(out MessageBus bus))
                 {
                     bus.ApplyRuntimeSettings(settings);
-                    continue;
                 }
-
-                IdleSweepBuses.RemoveAt(i);
             }
+            IdleSweepBuses.RemoveAll(static reference => !reference.TryGetTarget(out _));
         }
 
         internal static void SweepIdleBusesFromPlayerLoop()
@@ -1247,11 +1241,9 @@ namespace DxMessaging.Core.MessageBus
                 if (IdleSweepBuses[i].TryGetTarget(out MessageBus bus))
                 {
                     bus.TrySweepIdle(advanceTickForIdleAging: true);
-                    continue;
                 }
-
-                IdleSweepBuses.RemoveAt(i);
             }
+            IdleSweepBuses.RemoveAll(static reference => !reference.TryGetTarget(out _));
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -1265,13 +1257,7 @@ namespace DxMessaging.Core.MessageBus
                 cleared for consumer subscribers, but live buses use the separate internal
                 event above.
             */
-            for (int i = IdleSweepBuses.Count - 1; 0 <= i; --i)
-            {
-                if (!IdleSweepBuses[i].TryGetTarget(out _))
-                {
-                    IdleSweepBuses.RemoveAt(i);
-                }
-            }
+            IdleSweepBuses.RemoveAll(static reference => !reference.TryGetTarget(out _));
             ResetStaticPools();
         }
 
