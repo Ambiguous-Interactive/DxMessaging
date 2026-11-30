@@ -49,6 +49,28 @@ If your copy is unmodified and your project has no references to its assets, rem
 Manager. If you edited the sample or your project references its assets, back up the copy and import the updated sample in a separate project for comparison. Update the scripts and
 assembly references in your existing copy. Keep its `.meta` files so scene and prefab references keep their asset IDs.
 
+### Upgrade optional integrations for Unity 6.6
+
+Unity 6.6 reports `CS0619` for the non-generic `TreeView`, `TreeViewItem`, and `TreeViewState` editor APIs. Unity 6.5 and newer also reports `Object.GetInstanceID()` as obsolete.
+Older copies of the optional packages DxMessaging validates against can therefore stop compilation in their own editor assemblies before your project code compiles. The diagnostics
+name the optional package, not DxMessaging.
+
+<!-- unity66-optional-integration-floors:start -->
+
+| Optional package                         | Unity 6.6-safe version | Older copies report                                                                                                               |
+| ---------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| UniTask (`com.cysharp.unitask`)          | 2.5.11                 | `CS0619` for non-generic `TreeView`, `TreeViewItem`, or `TreeViewState` in `UniTaskTrackerTreeView.cs`                            |
+| MessagePipe (`com.cysharp.messagepipe`)  | 1.8.2                  | `CS0619` for non-generic `TreeView`, `TreeViewItem`, or `TreeViewState` in `MessagePipeDiagnosticsInfoTreeView.cs`                |
+| Reflex (`com.gustavopsantos.reflex`)     | 14.4.0                 | `CS0619` for non-generic `TreeView`, `TreeViewItem`, or `TreeViewState` in `TreeViewWithTreeModel.cs` or `MultiColumnTreeView.cs` |
+| VContainer (`jp.hadashikick.vcontainer`) | 1.19.0                 | `CS0619: 'Object.GetInstanceID()' is obsolete: 'Use GetEntityId instead.'` in `LifetimeScope.cs`                                  |
+
+<!-- unity66-optional-integration-floors:end -->
+
+If the package is a UPM dependency, update it to the listed version or newer. If you copied its source into `Assets` (including `Assets/Plugins`), updating the manifest does not
+replace those files: remove the stale copy or replace it with the same version. The current validation pins live in
+[`.github/comparison-packages.json`](https://github.com/Ambiguous-Interactive/DxMessaging/blob/master/.github/comparison-packages.json); keep that file and this table aligned when
+the pins change.
+
 ### Replace selected subscription sets
 
 Use [registration groups, source changes, and explicit state handlers](subscription-ownership.md) to replace application-owned handle lists and capturing registration callbacks.

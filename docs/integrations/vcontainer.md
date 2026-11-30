@@ -23,7 +23,7 @@ combining both approaches. VContainer's scoped lifetimes support per-scene messa
 ### Prerequisites
 
 - DxMessaging installed via UPM
-- VContainer installed (Git URL or OpenUPM)
+- VContainer installed (Git URL or OpenUPM; 1.19.0 or newer on Unity 6.6)
 
 These examples require VContainer. DxMessaging's integration assembly uses `VCONTAINER_PRESENT` as an assembly-local Version Define. Call the helpers directly from these
 framework-specific examples. If your application needs conditional code, configure
