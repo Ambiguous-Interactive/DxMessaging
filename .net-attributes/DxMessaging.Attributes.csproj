@@ -18,8 +18,13 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
     <IsPackable>true</IsPackable>
+    <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.342">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <Compile Include="../Runtime/Attributes/**/*.cs" />
     <None Include="README.md" Pack="true" PackagePath="/" />
     <None Include="../Runtime/Analyzers/WallstopStudios.DxMessaging.SourceGenerators.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />

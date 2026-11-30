@@ -26,6 +26,8 @@ Read the sections relevant to the changed language and subsystem.
 - For base-call analyzer suppression parity, method-level `[DxIgnoreMissingBaseCall]` suppresses only the annotated guarded method; class-level attribute or project ignore list
   suppresses the entire type.
 - Keep test names descriptive and readable.
+- Shipped .NET projects adopt the curated Meziantou rules listed in `.editorconfig` and `CONTRIBUTING.md`. Use an explicit ordinal comparer for string-keyed collections and
+  invariant formatting for culture-sensitive values in messages and keys; do not disable a curated rule to work around a finding.
 - Keep public API changes intentional and backward-compatible unless planned otherwise.
 
 ## Script and Automation Conventions

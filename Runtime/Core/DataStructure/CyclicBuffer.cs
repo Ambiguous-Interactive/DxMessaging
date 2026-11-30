@@ -404,7 +404,7 @@ namespace DxMessaging.Core.DataStructure
         {
             if (!InBounds(index))
             {
-                throw new IndexOutOfRangeException($"{index} is outside of bounds [0, {Count})");
+                throw new IndexOutOfRangeException(FormattableString.Invariant($"{index} is outside of bounds [0, {Count})"));
             }
         }
 

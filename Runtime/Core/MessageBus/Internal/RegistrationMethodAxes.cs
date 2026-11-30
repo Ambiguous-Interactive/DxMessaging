@@ -1,6 +1,7 @@
 namespace DxMessaging.Core.MessageBus.Internal
 {
     using System;
+    using System.Globalization;
     using System.Runtime.CompilerServices;
 
     /// <summary>
@@ -119,9 +120,9 @@ namespace DxMessaging.Core.MessageBus.Internal
                 {
                     throw new InvalidOperationException(
                         "RegistrationMethodAxes is missing a mapping for "
-                            + (RegistrationMethod)raw
+                            + ((RegistrationMethod)raw).ToString()
                             + " (ordinal "
-                            + raw
+                            + raw.ToString(CultureInfo.InvariantCulture)
                             + "). Every RegistrationMethod must map to a SlotKey or SlotKey.None."
                     );
                 }
@@ -146,7 +147,7 @@ namespace DxMessaging.Core.MessageBus.Internal
                 {
                     throw new InvalidOperationException(
                         "RegistrationMethodAxes ordinal "
-                            + i
+                            + i.ToString(CultureInfo.InvariantCulture)
                             + " between defined values is unassigned. "
                             + "Sparse RegistrationMethod ordinals are not supported; "
                             + "every ordinal in [0..max] must map to a SlotKey or SlotKey.None."

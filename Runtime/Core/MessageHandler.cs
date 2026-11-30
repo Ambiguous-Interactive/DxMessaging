@@ -2876,12 +2876,14 @@ namespace DxMessaging.Core
             {
                 if (_slots.Length != TypedSlotIndex.Length)
                 {
-                    throw new InvalidOperationException($"_slots length is {_slots.Length} but TypedSlotIndex.Length is {TypedSlotIndex.Length}.");
+                    throw new InvalidOperationException(FormattableString.Invariant($"_slots length is {_slots.Length} but TypedSlotIndex.Length is {TypedSlotIndex.Length}."));
                 }
                 int expectedGlobalSlotCount = typeof(T) == typeof(IMessage) ? TypedGlobalSlotIndex.Length : 0;
                 if (_globalSlots.Length != expectedGlobalSlotCount)
                 {
-                    throw new InvalidOperationException($"_globalSlots length is {_globalSlots.Length} but the expected length for {typeof(T)} is {expectedGlobalSlotCount}.");
+                    throw new InvalidOperationException(
+                        FormattableString.Invariant($"_globalSlots length is {_globalSlots.Length} but the expected length for {typeof(T)} is {expectedGlobalSlotCount}.")
+                    );
                 }
                 /*
                     Lazy registration writers update the slot arrays; this assertion still
@@ -2894,7 +2896,9 @@ namespace DxMessaging.Core
                     if (_slots[i] != null)
                     {
                         throw new InvalidOperationException(
-                            $"_slots[{i}] is non-null at construction; expected null per TypedSlotIndex because slots populate lazily on first registration."
+                            FormattableString.Invariant(
+                                $"_slots[{i}] is non-null at construction; expected null per TypedSlotIndex because slots populate lazily on first registration."
+                            )
                         );
                     }
                 }
@@ -2903,7 +2907,9 @@ namespace DxMessaging.Core
                     if (_globalSlots[i] != null)
                     {
                         throw new InvalidOperationException(
-                            $"_globalSlots[{i}] is non-null at construction; expected null per TypedGlobalSlotIndex because slots populate lazily on first registration."
+                            FormattableString.Invariant(
+                                $"_globalSlots[{i}] is non-null at construction; expected null per TypedGlobalSlotIndex because slots populate lazily on first registration."
+                            )
                         );
                     }
                 }

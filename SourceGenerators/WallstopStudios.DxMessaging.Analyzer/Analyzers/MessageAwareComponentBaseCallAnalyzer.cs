@@ -4,6 +4,7 @@ namespace WallstopStudios.DxMessaging.SourceGenerators.Analyzers
     using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Collections.Immutable;
+    using System.Globalization;
     using System.Linq;
     using System.Runtime.CompilerServices;
     using Microsoft.CodeAnalysis;
@@ -93,6 +94,7 @@ namespace WallstopStudios.DxMessaging.SourceGenerators.Analyzers
         private const string HelpLinkBase = "https://github.com/Ambiguous-Interactive/DxMessaging/blob/master/docs/reference/analyzers.md#";
 
         internal static readonly ImmutableHashSet<string> GuardedMethodNames = ImmutableHashSet.Create(
+            StringComparer.Ordinal,
             "Awake",
             "OnEnable",
             "OnDisable",
@@ -116,7 +118,11 @@ namespace WallstopStudios.DxMessaging.SourceGenerators.Analyzers
         /// <c>OnApplicationPause(bool)</c> on a subclass today hides nothing and must stay
         /// silent (see <see cref="HidesInheritedMember"/>).
         /// </summary>
-        internal static readonly ImmutableHashSet<string> GuardedMethodsWithBoolSignature = ImmutableHashSet.Create("OnApplicationFocus", "OnApplicationPause");
+        internal static readonly ImmutableHashSet<string> GuardedMethodsWithBoolSignature = ImmutableHashSet.Create(
+            StringComparer.Ordinal,
+            "OnApplicationFocus",
+            "OnApplicationPause"
+        );
 
         /// <summary>
         /// Lifecycle methods that <see cref="MessageAwareComponent"/> declares as virtual but whose
@@ -125,7 +131,7 @@ namespace WallstopStudios.DxMessaging.SourceGenerators.Analyzers
         /// <c>GuardedMethodListMatchesAllVirtualLifecycleMethodsOnPublicBaseClasses</c> uses this
         /// allow-list to assert that any other virtual lifecycle method MUST be guarded.
         /// </summary>
-        internal static readonly ImmutableHashSet<string> AllowListIntentionallyUnguarded = ImmutableHashSet.Create("OnApplicationQuit");
+        internal static readonly ImmutableHashSet<string> AllowListIntentionallyUnguarded = ImmutableHashSet.Create(StringComparer.Ordinal, "OnApplicationQuit");
 
         /// <summary>
         /// Per-method consequence text for DXMSG006. Each entry tells the user precisely what
@@ -598,8 +604,10 @@ namespace WallstopStudios.DxMessaging.SourceGenerators.Analyzers
             Location? location = diagnostic.Location;
             string filePath = location?.SourceTree?.FilePath ?? string.Empty;
             LinePositionSpan span = location?.GetLineSpan().Span ?? default;
-            string key = $"{diagnostic.Id}|{filePath}|{span.Start.Line}:{span.Start.Character}-{span.End.Line}:{span.End.Character}";
-            ConcurrentDictionary<string, byte> seenForCompilation = ReportedDiagnosticKeys.GetValue(context.Compilation, static _ => new());
+            string key = FormattableString.Invariant($"{diagnostic.Id}|{filePath}|{span.Start.Line}:{span.Start.Character}-{span.End.Line}:{span.End.Character}");
+            ConcurrentDictionary<string, byte> seenForCompilation = ReportedDiagnosticKeys.GetValue(context.Compilation, static _ => new ConcurrentDictionary<string, byte>(
+                StringComparer.Ordinal
+            ));
             if (!seenForCompilation.TryAdd(key, 0))
             {
                 return;

@@ -49,6 +49,7 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>9.0-all</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
@@ -57,4 +58,14 @@
     <CopyAnalyzerPayload Condition="'$(CopyAnalyzerPayload)' == ''">true</CopyAnalyzerPayload>
     <AnalyzerPayloadOutputDir Condition="'$(AnalyzerPayloadOutputDir)' == ''">$([System.IO.Path]::Combine('$(SolutionDir)', 'Runtime', 'Analyzers'))</AnalyzerPayloadOutputDir>
   </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'WallstopStudios.DxMessaging.SourceGenerators.Tests'">
+    <!--
+      The shipped analyzer and generator projects adopt the curated pack. The test project
+      keeps its deliberately descriptive assertion formatting and does not load it.
+    -->
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.342">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
 </Project>
