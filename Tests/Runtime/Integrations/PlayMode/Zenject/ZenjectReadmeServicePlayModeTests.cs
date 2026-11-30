@@ -102,6 +102,7 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
             Container.BindInterfacesAndSelfTo<MessageBus>().FromMethod(_ => new MessageBus()).AsSingle();
             Container.Bind<IMessageRegistrationBuilder>().FromMethod(_ => new MessageRegistrationBuilder()).AsTransient();
             Container.Bind<ZenjectReadmeService>().AsSingle();
+            Container.Bind<IDisposable>().To<ZenjectReadmeService>().FromResolve();
         }
     }
 
