@@ -7,8 +7,13 @@
     <DefineConstants>$(DefineConstants);DXMESSAGING_SEPARATE_ATTRIBUTES</DefineConstants>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
+    <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.342">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <ProjectReference Include="../.net-attributes/DxMessaging.Attributes.csproj" />
     <Compile Include="../Runtime/**/*.cs" Exclude="../Runtime/Testing/**/*.cs;../Runtime/Attributes/**/*.cs" />
     <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" />

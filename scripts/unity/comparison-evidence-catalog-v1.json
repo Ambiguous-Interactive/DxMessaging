@@ -48,7 +48,7 @@
     "dxHandler": {
       "origin": "repository",
       "path": "Runtime/Core/MessageHandler.cs",
-      "sha256": "62207acc0840dfcc667e3270a80c16f0cae1236e5fa98ca4b30f3d6847bfa8f0"
+      "sha256": "5c49b5898fe9b627d8f4e4fc56f5295d3ef3c52a0e37d461d72e5c90d50e3277"
     },
     "dxToken": {
       "origin": "repository",

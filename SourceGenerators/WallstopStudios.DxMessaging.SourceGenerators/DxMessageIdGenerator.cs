@@ -2,6 +2,7 @@ namespace WallstopStudios.DxMessaging.SourceGenerators
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Text;
     using System.Threading;
@@ -741,7 +742,11 @@ namespace WallstopStudios.DxMessaging.SourceGenerators
             for (int index = 0; index < registrarTypes.Count; index++)
             {
                 AotRegistrarSourceInfo sourceInfo = registrarTypes[index];
-                registrarTypes[index] = new AotRegistrarSourceInfo(sourceInfo.Info, sourceInfo.TypeName, index + "_" + SanitizeIdentifier(sourceInfo.TypeName));
+                registrarTypes[index] = new AotRegistrarSourceInfo(
+                    sourceInfo.Info,
+                    sourceInfo.TypeName,
+                    index.ToString(CultureInfo.InvariantCulture) + "_" + SanitizeIdentifier(sourceInfo.TypeName)
+                );
             }
 
             string source = GenerateTopLevelAotRegistrarSource(registrarTypes);

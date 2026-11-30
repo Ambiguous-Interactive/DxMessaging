@@ -105,6 +105,28 @@ To fix issues:
 If you need to repair line endings manually (for example, after copying files from an external tool), run `git add --renormalize . && git checkout -- .` and then re-stage the
 affected files.
 
+## Static Analysis
+
+The shipped .NET projects (`Runtime` through `.net`, the attributes assembly, the testing assembly, and the two `SourceGenerators` projects) reference `Meziantou.Analyzer` as a
+build-only package. `MeziantouAnalysisMode=None` disables the pack by default; the curated rules in `.editorconfig` remain enabled at `error` so a violation fails the build.
+
+| Rule   | Guard                                                                            |
+| ------ | -------------------------------------------------------------------------------- |
+| MA0002 | String-keyed collections state an explicit equality comparer.                    |
+| MA0009 | Regular expressions set a match timeout.                                         |
+| MA0011 | Formatting and parsing select an explicit culture.                               |
+| MA0024 | String comparisons use an explicit comparer.                                     |
+| MA0065 | Struct equality does not fall back to `ValueType.Equals` or `HashCode`.          |
+| MA0066 | Types used as hash keys do not fall back to default struct equality.             |
+| MA0074 | Implicit culture-sensitive string methods are avoided.                           |
+| MA0075 | String concatenation does not format values with the current culture.            |
+| MA0076 | Interpolated strings do not format values with the current culture.              |
+| MA0082 | Code does not compare against `NaN`.                                             |
+| MA0150 | Code does not call `ToString()` when the type falls back to `object.ToString()`. |
+
+Adopt a new rule only when the current tree is clean at `error`, or when the same change fixes every violation. Name any narrow suppression and explain why the code is correct.
+Test and documentation projects keep their descriptive assertion formatting and do not load the pack. Run `dotnet build` on a changed project to exercise the rules locally.
+
 ## SourceGenerators Analyzer Troubleshooting
 
 Build the projects under `SourceGenerators/` with `dotnet` and the pinned SDK. `WallstopStudios.DxMessaging.DotNetOnly.asmdef` assigns these development sources to an assembly
