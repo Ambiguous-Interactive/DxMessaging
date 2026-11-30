@@ -74,9 +74,11 @@ namespace DxMessaging.Tests.Editor
             int secondOpen = Source.IndexOf('{', Source.IndexOf("class Second", StringComparison.Ordinal));
             int thirdOpen = Source.IndexOf('{', Source.IndexOf("class Third", StringComparison.Ordinal));
             Type type = typeof(ReadonlyFastHandlerUpgrade);
-            MethodInfo containing = type.GetMethod("FindContainingTypeStart", BindingFlags.NonPublic | BindingFlags.Static)!;
-            MethodInfo namespaceAt = type.GetMethod("NamespaceAt", BindingFlags.NonPublic | BindingFlags.Static)!;
-            MethodInfo typeParameter = type.GetMethod("FindTypeParameterDeclaration", BindingFlags.NonPublic | BindingFlags.Static)!;
+            MethodInfo containing = type.GetMethod("FindContainingTypeStart", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("FindContainingTypeStart must exist.");
+            MethodInfo namespaceAt = type.GetMethod("NamespaceAt", BindingFlags.NonPublic | BindingFlags.Static) ?? throw new InvalidOperationException("NamespaceAt must exist.");
+            MethodInfo typeParameter = type.GetMethod("FindTypeParameterDeclaration", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("FindTypeParameterDeclaration must exist.");
             Assert.That(containing.Invoke(null, new object[] { Source, value }), Is.EqualTo(thirdOpen));
             Assert.That(containing.Invoke(null, new object[] { Source, thirdOpen }), Is.EqualTo(secondOpen));
             Assert.That(namespaceAt.Invoke(null, new object[] { Source, value }), Is.EqualTo("Outer.Inner"));
