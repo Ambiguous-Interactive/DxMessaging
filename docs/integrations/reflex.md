@@ -14,7 +14,7 @@ Use Reflex for object construction and DxMessaging for message delivery. The opt
 ### Prerequisites
 
 - Install DxMessaging through UPM.
-- Install Reflex 14.0 or newer (`com.gustavopsantos.reflex`).
+- Install Reflex 14.4.0 or newer on Unity 6.6; Reflex 14.0 or newer works on earlier Unity versions (`com.gustavopsantos.reflex`).
 - Create a Reflex settings asset inside a `Resources` folder with **Assets > Create > Reflex > Settings**.
 
 ### Create an installer
