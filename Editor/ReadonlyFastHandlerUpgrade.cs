@@ -252,6 +252,8 @@ namespace DxMessaging.Editor
 
         private sealed class SourceIndex
         {
+            private static readonly char[] TypeBodyDelimiters = { '{', ';' };
+
             private readonly string _source;
             private List<TypeBody> _typeBodies;
             private List<TypeBody> _containingBodies;
@@ -384,8 +386,9 @@ namespace DxMessaging.Editor
                 foreach (Match declaration in TypeDeclarationMatches)
                 {
                     Group name = declaration.Groups["name"];
-                    int open = _source.IndexOf('{', declaration.Index + declaration.Length);
-                    int semicolon = open < 0 ? -1 : _source.IndexOf(';', declaration.Index + declaration.Length, open - (declaration.Index + declaration.Length));
+                    int delimiter = _source.IndexOfAny(TypeBodyDelimiters, declaration.Index + declaration.Length);
+                    int open = 0 <= delimiter && _source[delimiter] == '{' ? delimiter : -1;
+                    int semicolon = 0 <= delimiter && _source[delimiter] == ';' ? delimiter : -1;
                     int close = open < 0 ? -1 : FindMatching(_source, open, '{', '}');
                     bodies.Add(new TypeBody(declaration, open, semicolon, close, name.Index + name.Length));
                 }

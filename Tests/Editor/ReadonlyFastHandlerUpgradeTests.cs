@@ -8,6 +8,7 @@ namespace DxMessaging.Tests.Editor
     using System.Linq;
     using System.Reflection;
     using System.Text;
+    using System.Text.RegularExpressions;
     using DxMessaging.Editor;
     using NUnit.Framework;
 
@@ -88,6 +89,15 @@ namespace DxMessaging.Tests.Editor
             int genericUse = Generic.IndexOf("T value", StringComparison.Ordinal);
             Assert.That(typeParameter.Invoke(null, new object[] { Generic, "T", genericUse }), Is.EqualTo(genericOpen));
             Assert.That(typeParameter.Invoke(null, new object[] { Generic, "Missing", genericUse }), Is.EqualTo(-1));
+
+            MethodInfo findType = type.GetMethod("FindTypeDeclaration", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException("FindTypeDeclaration must exist.");
+            const string SemicolonOnly = "record First; class Second { void M() { int value = 0; } }";
+            int secondBody = SemicolonOnly.IndexOf('{', SemicolonOnly.IndexOf("class Second", StringComparison.Ordinal));
+            Match second = (Match)findType.Invoke(null, new object[] { SemicolonOnly, secondBody });
+            Assert.That(second, Is.Not.Null);
+            Assert.That(second.Groups["name"].Value, Is.EqualTo("Second"));
+            Assert.That(containing.Invoke(null, new object[] { SemicolonOnly, SemicolonOnly.IndexOf("int value", StringComparison.Ordinal) }), Is.EqualTo(secondBody));
         }
 
         [TestCase("Observe(value)", true, TestName = "An invocation remains a void-compatible callback expression")]
