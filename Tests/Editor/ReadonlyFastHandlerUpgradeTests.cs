@@ -1754,6 +1754,7 @@ readonly struct Pulse : global::DxMessaging.Core.Messages.IUntargetedMessage { }
         [TestCase("Receiver<@Pulse>", "", "", false)]
         [TestCase(@"Receiver<\u0050ulse>", "", "", false)]
         [TestCase("Receiver<[Probe(typeof(List<int>))] Pulse>", "", "", false)]
+        [TestCase("Receiver<[Probe(new int[] { 1 })] Pulse>", "", "", false)]
         [TestCase("Receiver", "", "<@Pulse>", false)]
         [TestCase("Receiver<Pulse>", "where Pulse : global::DxMessaging.Core.Messages.IUntargetedMessage", "<@Pulse>", false)]
         [TestCase("Receiver<Pulse>", "where Pulse : global::DxMessaging.Core.Messages.IUntargetedMessage", "", true)]

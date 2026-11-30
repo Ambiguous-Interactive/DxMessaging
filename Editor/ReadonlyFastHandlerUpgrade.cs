@@ -385,7 +385,7 @@ namespace DxMessaging.Editor
                 {
                     Group name = declaration.Groups["name"];
                     int open = _source.IndexOf('{', declaration.Index + declaration.Length);
-                    int semicolon = _source.IndexOf(';', declaration.Index + declaration.Length);
+                    int semicolon = open < 0 ? -1 : _source.IndexOf(';', declaration.Index + declaration.Length, open - (declaration.Index + declaration.Length));
                     int close = open < 0 ? -1 : FindMatching(_source, open, '{', '}');
                     bodies.Add(new TypeBody(declaration, open, semicolon, close, name.Index + name.Length));
                 }
@@ -4421,16 +4421,7 @@ namespace DxMessaging.Editor
 
         private static bool TypeScopeIsPartial(string masked, int typeStart)
         {
-            Match declaration = null;
-            foreach (Match match in TypeDeclarations(masked))
-            {
-                int open = masked.IndexOf('{', match.Index + match.Length);
-                if (open != typeStart)
-                {
-                    continue;
-                }
-                declaration = match;
-            }
+            Match declaration = FindTypeDeclaration(masked, typeStart);
             if (declaration == null)
             {
                 return false;
@@ -4847,33 +4838,29 @@ namespace DxMessaging.Editor
             {
                 return false;
             }
-            foreach (Match match in TypeDeclarations(masked))
+            Match match = FindTypeDeclaration(masked, typeScopeStart);
+            if (match == null)
             {
-                int open = masked.IndexOf('{', match.Index + match.Length);
-                if (open != typeScopeStart)
-                {
-                    continue;
-                }
-                int baseListStart = match.Index + match.Length;
-                Match directBase = Regex.Match(
-                    masked.Substring(baseListStart, typeScopeStart - baseListStart),
-                    @"\A\s*:\s*(?<qualified>(?<global>global\s*::\s*)?DxMessaging\s*\.\s*Unity\s*\.\s*)?MessageAwareComponent\s*(?=,|\bwhere\b|\z)",
-                    RegexOptions.CultureInvariant,
-                    TimeSpan.FromSeconds(1)
-                );
-                if (!directBase.Success || metadata.UncertainBranches.Exists(branch => branch.Start < typeScopeStart && match.Index < branch.Start + branch.Length))
-                {
-                    return false;
-                }
-                const string PackageType = "DxMessaging.Unity.MessageAwareComponent";
-                string spelling = directBase.Groups["qualified"].Success ? PackageType : "MessageAwareComponent";
-                if (directBase.Groups["global"].Success)
-                {
-                    spelling = "global::" + PackageType;
-                }
-                return IsKnownType(masked, metadata, spelling, PackageType, baseListStart + directBase.Index);
+                return false;
             }
-            return false;
+            int baseListStart = match.Index + match.Length;
+            Match directBase = Regex.Match(
+                masked.Substring(baseListStart, typeScopeStart - baseListStart),
+                @"\A\s*:\s*(?<qualified>(?<global>global\s*::\s*)?DxMessaging\s*\.\s*Unity\s*\.\s*)?MessageAwareComponent\s*(?=,|\bwhere\b|\z)",
+                RegexOptions.CultureInvariant,
+                TimeSpan.FromSeconds(1)
+            );
+            if (!directBase.Success || metadata.UncertainBranches.Exists(branch => branch.Start < typeScopeStart && match.Index < branch.Start + branch.Length))
+            {
+                return false;
+            }
+            const string PackageType = "DxMessaging.Unity.MessageAwareComponent";
+            string spelling = directBase.Groups["qualified"].Success ? PackageType : "MessageAwareComponent";
+            if (directBase.Groups["global"].Success)
+            {
+                spelling = "global::" + PackageType;
+            }
+            return IsKnownType(masked, metadata, spelling, PackageType, baseListStart + directBase.Index);
         }
 
         private static IEnumerable<(Match Directive, string Path)> CompilationUnitNamespaceImports(string masked, MatchCollection directives)
@@ -5960,9 +5947,13 @@ namespace DxMessaging.Editor
                     }
                 }
 
-                if (index.TryGetTypeByNameEnd(nameEnd + 1, out TypeBody declaration) && 0 <= declaration.Open && declaration.Open < use && use < declaration.Close)
+                if (index.TryGetTypeByNameEnd(nameEnd + 1, out TypeBody declaration))
                 {
-                    return open;
+                    int body = masked.IndexOf('{', close + 1);
+                    if (0 <= body && body < use && use < (body == declaration.Open ? declaration.Close : FindMatching(masked, body, '{', '}')))
+                    {
+                        return open;
+                    }
                 }
             }
             return -1;

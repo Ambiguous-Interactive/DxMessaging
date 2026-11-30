@@ -31,8 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Speed up the 3.x fast-handler upgrade preview by indexing each source's namespaces and type declarations once, so large files no longer rescan the whole source for every
-  identifier use ([#872](https://github.com/Ambiguous-Interactive/DxMessaging/issues/872)).
+- Speed up the 3.x fast-handler upgrade preview by indexing each masked source's namespaces and type declarations once within an analysis, so repeated identifier lookups no longer
+  rescan the whole file ([#872](https://github.com/Ambiguous-Interactive/DxMessaging/issues/872)).
 - Remove repeated linear membership scans from registration-group enrollment, in-flight group ownership and active bus retargeting, and reuse the existing priority-dictionary
   membership instead of scanning the mirrored priority list, so large groups and retargets scale with registration count instead of quadratically
   ([#870](https://github.com/Ambiguous-Interactive/DxMessaging/issues/870)).
