@@ -6238,10 +6238,22 @@ namespace DxMessaging.Core
                 object flatInvoker = null
             )
             {
-                if (!handlers.TryGetValue(priority, out IHandlerActionCache erasedCache) || erasedCache is not HandlerActionCache<TU> cache)
+                /*
+                    Capture priority membership from the dictionary that already owns
+                    the key rather than scanning orderedPriorities. The list mirrors
+                    this dictionary, so the second and later registrations at an
+                    existing priority must not pay an O(priority-count) Contains.
+                */
+                bool newPriority = !handlers.TryGetValue(priority, out IHandlerActionCache erasedCache);
+                HandlerActionCache<TU> cache;
+                if (newPriority || erasedCache is not HandlerActionCache<TU> typedCache)
                 {
                     cache = new HandlerActionCache<TU>();
                     handlers[priority] = cache;
+                }
+                else
+                {
+                    cache = typedCache;
                 }
 
                 if (!cache.entries.TryGetValue(originalHandler, out HandlerActionCache<TU>.Entry entry))
@@ -6258,7 +6270,7 @@ namespace DxMessaging.Core
                 cache.version++;
                 TypedSlot<T> slot = FindPrioritySlot(handlers);
 
-                if (slot != null && !slot.orderedPriorities.Contains(priority))
+                if (slot != null && newPriority)
                 {
                     slot.orderedPriorities.Add(priority);
                 }

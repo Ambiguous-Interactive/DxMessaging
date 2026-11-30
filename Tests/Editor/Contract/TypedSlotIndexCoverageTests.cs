@@ -294,6 +294,41 @@ namespace DxMessaging.Tests.Editor.Contract
         }
 
         [Test]
+        public void ManyDistinctPrioritiesKeepOrderedPriorityListInSync()
+        {
+            object handler = MakeFreshTypedHandler();
+            Type handlerType = handler.GetType();
+            MethodInfo addMethod = handlerType.GetMethod(
+                "AddUntargetedHandler",
+                BindingFlags.Instance | BindingFlags.Public,
+                binder: null,
+                types: new[] { typeof(Action<ProbeMessage>), typeof(Action<ProbeMessage>), typeof(MessageBusRegistration), typeof(int), typeof(IMessageBus) },
+                modifiers: null
+            );
+            Assert.IsNotNull(addMethod, "AddUntargetedHandler(Action<T>) must exist.");
+
+            MessageBus bus = new MessageBus();
+            Action<ProbeMessage> original = _ => { };
+            Action<ProbeMessage> augmented = _ => { };
+            const int priorityCount = 64;
+            for (int priority = 0; priority < priorityCount; ++priority)
+            {
+                _ = ToDeregistrationAction(addMethod.Invoke(handler, new object[] { original, augmented, null, priority, bus }));
+                _ = ToDeregistrationAction(addMethod.Invoke(handler, new object[] { original, augmented, null, priority, bus }));
+            }
+
+            Array slots = ReadArrayField(handler, "_slots");
+            TypedSlot<ProbeMessage> slot = (TypedSlot<ProbeMessage>)slots.GetValue(TypedSlotIndex.UntargetedHandleDefault);
+            Assert.IsNotNull(slot, "Untargeted registrations must populate their slot.");
+            Assert.AreEqual(priorityCount, slot.byPriority.Count, "Each distinct priority must keep one handler bucket.");
+            CollectionAssert.AreEqual(
+                Enumerable.Range(0, priorityCount),
+                slot.orderedPriorities,
+                "Repeated registrations at an existing priority must not append or reorder the mirrored priority list."
+            );
+        }
+
+        [Test]
         public void ExternalSweepResetsEmptyUntargetedSlotAndInvalidatesStaleDeregistration()
         {
             DxMessaging.Core.MessageBus.MessageBus bus = new DxMessaging.Core.MessageBus.MessageBus();

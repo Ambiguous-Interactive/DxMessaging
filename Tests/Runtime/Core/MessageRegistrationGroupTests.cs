@@ -436,6 +436,39 @@ namespace DxMessaging.Tests.Runtime.Core
             Assert.That(group.Count, Is.Zero, $"[{scenario}] Nested ownership is released after successful retry.");
         }
 
+        /// <summary>Keeps large groups duplicate-free and fully cleaned up after the membership set engages.</summary>
+        [Test]
+        public void LargeGroupEnrollmentRejectsDuplicatesAndDisposesEveryMember()
+        {
+            using CaseState state = new CaseState();
+            state.Token.Enable();
+            MessageScenario scenario = MessageScenario.Untargeted();
+            const int count = 512;
+            int calls = 0;
+            MessageRegistrationGroup group = state.Token.CreateGroup();
+            List<MessageRegistrationHandle> handles = new List<MessageRegistrationHandle>(count);
+            for (int index = 0; index < count; ++index)
+            {
+                handles.Add(Register(state.Token, scenario, () => ++calls));
+            }
+
+            for (int index = 0; index < handles.Count; ++index)
+            {
+                group.Add(handles[index]);
+                group.Add(handles[index]);
+            }
+
+            Assert.That(group.Count, Is.EqualTo(count), "Duplicate enrollment must store one obligation per handle at every size.");
+            Emit(state.Bus, scenario);
+            Assert.That(calls, Is.EqualTo(count), "Every enrolled registration must stay live while the group is open.");
+
+            group.Dispose();
+            group.Dispose();
+            Assert.That(group.Count, Is.Zero, "Successful bulk cleanup must release every enrolled handle.");
+            Emit(state.Bus, scenario);
+            Assert.That(calls, Is.EqualTo(count), "Disposed group members must not replay.");
+        }
+
         /// <summary>Registers one probe callback on the selected message route and processing phase.</summary>
         private static MessageRegistrationHandle Register(MessageRegistrationToken token, MessageScenario scenario, Action record, int priority = 0)
         {
