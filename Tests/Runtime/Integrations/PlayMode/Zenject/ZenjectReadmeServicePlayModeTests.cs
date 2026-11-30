@@ -15,16 +15,15 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
     using Object = UnityEngine.Object;
 
     /// <summary>
-    /// Exercises the README service through a real Zenject container in PlayMode.
-    /// The service owns its lease; a scene-owned component owns the service. Scene
-    /// unload must therefore release the selected-bus registration.
+    /// Exercises the README service through a real Zenject scene container in PlayMode.
+    /// The service owns its lease; the Zenject kernel owns the service; the scene owns
+    /// the context. Scene unload must therefore release the selected-bus registration.
     /// </summary>
     [Category("UnityRuntime")]
     public sealed class ZenjectReadmeServicePlayModeTests
     {
         private MessageBus _bus;
-        private ZenjectReadmeService _service;
-        private ServiceSceneOwner _sceneOwner;
+        private GameObject _contextObject;
         private Scene _scene;
         private AsyncOperation _pendingUnload;
 
@@ -33,13 +32,17 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
         {
             Assert.That(Application.isPlaying, Is.True, "The DI lifecycle fixture must run in Play Mode.");
 
-            DiContainer container = new();
-            container.BindInterfacesAndSelfTo<MessageBus>().FromMethod(_ => new MessageBus()).AsSingle();
-            container.Bind<IMessageRegistrationBuilder>().FromMethod(_ => new MessageRegistrationBuilder()).AsTransient();
-            container.Bind<ZenjectReadmeService>().AsSingle();
-            _bus = container.Resolve<MessageBus>();
-            ZenjectReadmeService service = container.Resolve<ZenjectReadmeService>();
-            _service = service;
+            _scene = SceneManager.CreateScene("Zenject README DI scope");
+            Assert.That(_scene.IsValid(), Is.True, "The fixture needs an owned scene.");
+            _contextObject = new GameObject("Zenject README context");
+            SceneManager.MoveGameObjectToScene(_contextObject, _scene);
+            ZenjectReadmeInstaller installer = _contextObject.AddComponent<ZenjectReadmeInstaller>();
+            GameObjectContext context = GameObjectContext.CreateComponent<GameObjectContext>(_contextObject);
+            context.Installers = new[] { installer };
+            context.Construct(new DiContainer());
+            _bus = context.Container.Resolve<MessageBus>();
+            ZenjectReadmeService service = context.Container.Resolve<ZenjectReadmeService>();
+            yield return null;
 
             Assert.That(service.StartsObserved, Is.Zero, "A fresh service must have no delivery.");
             Assert.That(_bus.RegisteredUntargeted, Is.Zero, "No registration may be active before documented startup.");
@@ -54,36 +57,26 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
             independentMessage.Emit(independent);
             Assert.That(service.StartsObserved, Is.EqualTo(1), "An independent bus must not deliver to the injected service.");
 
-            _scene = SceneManager.CreateScene("Zenject README DI scope");
-            Assert.That(_scene.IsValid(), Is.True, "The fixture needs an owned scene.");
-            GameObject owner = new("Zenject README DI owner");
-            SceneManager.MoveGameObjectToScene(owner, _scene);
-            _sceneOwner = owner.AddComponent<ServiceSceneOwner>();
-            _sceneOwner.Bind(_service);
-            yield return null;
-
             _pendingUnload = SceneManager.UnloadSceneAsync(_scene);
             Assert.That(_pendingUnload, Is.Not.Null, "Unity must start unloading the owned scene.");
             yield return _pendingUnload;
             Assert.That(!_scene.IsValid() || !_scene.isLoaded, Is.True, "Unity must finish unloading the owned scene.");
             _pendingUnload = null;
             _scene = default;
+            _contextObject = null;
 
             Assert.That(_bus.RegisteredUntargeted, Is.Zero, "Scene-owned container disposal must release the registration.");
             service.PublishGameStarted();
             Assert.That(service.StartsObserved, Is.EqualTo(1), "The disposed service must not receive another message.");
-            Object.DestroyImmediate(owner);
-            _sceneOwner = null;
-            _service = null;
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
-            if (_sceneOwner != null)
+            if (_contextObject != null)
             {
-                Object.DestroyImmediate(_sceneOwner.gameObject);
-                _sceneOwner = null;
+                Object.DestroyImmediate(_contextObject);
+                _contextObject = null;
             }
             if (_pendingUnload != null)
             {
@@ -99,24 +92,16 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
                 }
             }
             _scene = default;
-            _service?.Dispose();
-            _service = null;
         }
+    }
 
-        private sealed class ServiceSceneOwner : MonoBehaviour
+    public sealed class ZenjectReadmeInstaller : MonoInstaller
+    {
+        public override void InstallBindings()
         {
-            private ZenjectReadmeService _service;
-
-            public void Bind(ZenjectReadmeService service)
-            {
-                _service = service;
-            }
-
-            private void OnDestroy()
-            {
-                _service?.Dispose();
-                _service = null;
-            }
+            Container.BindInterfacesAndSelfTo<MessageBus>().FromMethod(_ => new MessageBus()).AsSingle();
+            Container.Bind<IMessageRegistrationBuilder>().FromMethod(_ => new MessageRegistrationBuilder()).AsTransient();
+            Container.Bind<ZenjectReadmeService>().AsSingle();
         }
     }
 
