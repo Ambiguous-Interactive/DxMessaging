@@ -459,7 +459,7 @@ namespace WallstopStudios.DxMessaging.SourceGenerators.Analyzers
                 (if generic) diagnostic. The meta-test forces the dictionary to stay aligned.
             */
             string consequenceFormat = MissingBaseCallMessageFormatsByMethod.TryGetValue(methodName, out string? perMethodFormat) ? perMethodFormat : MissingBaseCallMessageFormat;
-            string formattedMessage = string.Format(System.Globalization.CultureInfo.InvariantCulture, consequenceFormat, typeDisplay, methodName);
+            string formattedMessage = string.Format(CultureInfo.InvariantCulture, consequenceFormat, typeDisplay, methodName);
 
             /*
                 Smart-case: lower DXMSG006 to Info when the class also overrides
