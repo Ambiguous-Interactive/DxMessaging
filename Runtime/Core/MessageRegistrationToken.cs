@@ -1063,11 +1063,13 @@ namespace DxMessaging.Core
         }
 
         /*
-            Handles whose Registration.IsRegistering is true. This is membership-only state used
-            by group enrollment, so a set keeps one Add from scanning every registration accepted
-            by a reentrant callback. Handles are assigned before a registration is tracked.
+            Handles whose Registration.IsRegistering is true, mapped to the registration
+            object so ownership still rejects a handle deregistered during its own
+            callback. This is membership-only state used by group enrollment, so a
+            dictionary keeps one Add from scanning every registration accepted by a
+            reentrant callback. Handles are assigned before a registration is tracked.
         */
-        private HashSet<MessageRegistrationHandle> _groupRegistrationsInFlight;
+        private Dictionary<MessageRegistrationHandle, Registration> _groupRegistrationsInFlight;
         private MessageRegistrationHandle? _cleanupInFlight;
         private List<MessageRegistrationHandle> _cleanupParents;
 
@@ -1076,7 +1078,7 @@ namespace DxMessaging.Core
         /// <remarks>Added in 4.0.0. Group disposal removes its members without disabling this token or changing unrelated registrations.</remarks>
         public MessageRegistrationGroup CreateGroup()
         {
-            _groupRegistrationsInFlight ??= new HashSet<MessageRegistrationHandle>();
+            _groupRegistrationsInFlight ??= new Dictionary<MessageRegistrationHandle, Registration>();
             return new MessageRegistrationGroup(this);
         }
 
@@ -1091,7 +1093,7 @@ namespace DxMessaging.Core
             {
                 return true;
             }
-            if (_groupRegistrationsInFlight != null && _groupRegistrationsInFlight.Contains(handle))
+            if (_groupRegistrationsInFlight != null && _groupRegistrationsInFlight.TryGetValue(handle, out Registration registering) && registering.IsRegistering)
             {
                 return true;
             }
@@ -1116,7 +1118,10 @@ namespace DxMessaging.Core
         /// <summary>Tracks callback acceptance until the outermost registration attempt returns.</summary>
         private void TrackGroupRegistration(Registration registration)
         {
-            _groupRegistrationsInFlight?.Add(registration.Handle);
+            if (_groupRegistrationsInFlight != null)
+            {
+                _groupRegistrationsInFlight[registration.Handle] = registration;
+            }
         }
 
         /// <summary>
