@@ -48,12 +48,12 @@
     "dxHandler": {
       "origin": "repository",
       "path": "Runtime/Core/MessageHandler.cs",
-      "sha256": "5c49b5898fe9b627d8f4e4fc56f5295d3ef3c52a0e37d461d72e5c90d50e3277"
+      "sha256": "9d10aaad9cd2e54b3a58d40693e5c8d74903607c2f1dee1ac384b9cafb7d106a"
     },
     "dxToken": {
       "origin": "repository",
       "path": "Runtime/Core/MessageRegistrationToken.cs",
-      "sha256": "606305a29e522a8c3dbdd81bd992b6ec89bbb27112007d19996c04d582936de3"
+      "sha256": "64c04c65b3f5b8eb5cc240e3105d186d375e8743970c22a00aa21b0fe327b73e"
     },
     "dxFlat": {
       "origin": "repository",
