@@ -45,7 +45,7 @@ for (const row of [
   ...["playmode", "standalone"].map((target) => ({
     name: target,
     options: { target, includeIntegrations: true },
-    suffixes: target === "playmode" ? ["Runtime", "Runtime.Integrations.PlayMode"] : ["Runtime"],
+    suffixes: target === "playmode" ? ["Runtime", "Runtime.Integrations.PlayMode", "Runtime.Integrations.PlayMode.VContainer"] : ["Runtime"],
     excluded: false
   })),
   {

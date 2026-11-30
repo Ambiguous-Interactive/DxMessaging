@@ -10,8 +10,7 @@ const PERF_NAME_REGEX = /(?:Benchmarks|Allocations)/;
 const COMPARISON_NAME_REGEX = /(?:Comparisons)/;
 const TRANSPORT_NAME_REGEX = /\.PipelineTransportResearch$/;
 const INTEGRATION_NAME_REGEX = /(?:VContainer|Zenject|Reflex)/;
-const PLAY_MODE_INTEGRATION_SUFFIX = ".PlayMode";
-const PLAY_MODE_INTEGRATION_NAME_REGEX = /\.Integrations\.PlayMode$/;
+const PLAY_MODE_INTEGRATION_NAME_REGEX = /\.Integrations\.PlayMode(?:$|\.)/;
 
 const DXMESSAGING_ASSEMBLY_PREFIX = "WallstopStudios.DxMessaging.";
 const STANDALONE_PLATFORM_NAMES = new Set(["Standalone", "WindowsStandalone32", "WindowsStandalone64", "LinuxStandalone64", "OSXStandalone"]);
@@ -135,7 +134,7 @@ function resolveTestAssemblySelection(repoRoot, options) {
     // Provider lifecycle fixtures are PlayMode-only. They live in Editor-only
     // assemblies so they can reference the Editor-scoped integration assemblies;
     // their UnityTest coroutines cannot execute in EditMode.
-    if (entry.name.endsWith(PLAY_MODE_INTEGRATION_SUFFIX)) {
+    if (PLAY_MODE_INTEGRATION_NAME_REGEX.test(entry.name)) {
       return target === "playmode" && includeIntegrations;
     }
     return isAsmdefCompatibleWithTarget(entry.includePlatforms, entry.excludePlatforms, target);

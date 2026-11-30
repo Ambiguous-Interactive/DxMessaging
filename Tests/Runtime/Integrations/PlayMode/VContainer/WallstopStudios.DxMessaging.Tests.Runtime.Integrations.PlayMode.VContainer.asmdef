@@ -1,0 +1,30 @@
+{
+  "name": "WallstopStudios.DxMessaging.Tests.Runtime.Integrations.PlayMode.VContainer",
+  "rootNamespace": "DxMessaging.Tests.Runtime.Integrations.PlayMode",
+  "references": ["UnityEngine.TestRunner", "WallstopStudios.DxMessaging", "WallstopStudios.DxMessaging.Attributes", "WallstopStudios.DxMessaging.VContainer", "VContainer"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": true,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "VCONTAINER_PRESENT"],
+  "versionDefines": [
+    {
+      "name": "jp.cysharp.vcontainer",
+      "expression": "0.0.1",
+      "define": "VCONTAINER_PRESENT"
+    },
+    {
+      "name": "jp.hadashikick.vcontainer",
+      "expression": "0.0.1",
+      "define": "VCONTAINER_PRESENT"
+    },
+    {
+      "name": "VContainer",
+      "expression": "0.0.1",
+      "define": "VCONTAINER_PRESENT"
+    }
+  ],
+  "noEngineReferences": false
+}
