@@ -35,11 +35,13 @@ namespace DxMessaging.Tests.Runtime.Integrations.PlayMode
             _scene = SceneManager.CreateScene("Zenject README DI scope");
             Assert.That(_scene.IsValid(), Is.True, "The fixture needs an owned scene.");
             _contextObject = new GameObject("Zenject README context");
+            _contextObject.SetActive(false);
             SceneManager.MoveGameObjectToScene(_contextObject, _scene);
             ZenjectReadmeInstaller installer = _contextObject.AddComponent<ZenjectReadmeInstaller>();
-            GameObjectContext context = GameObjectContext.CreateComponent<GameObjectContext>(_contextObject);
+            GameObjectContext context = _contextObject.AddComponent<GameObjectContext>();
             context.Installers = new[] { installer };
             context.Construct(new DiContainer());
+            _contextObject.SetActive(true);
             _bus = context.Container.Resolve<MessageBus>();
             ZenjectReadmeService service = context.Container.Resolve<ZenjectReadmeService>();
             yield return null;
