@@ -70,7 +70,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         [Test]
         public void SimulationReportsOverflowAtBoundedCapacity()
         {
-            QueueRun run = Run(false, 10_000_000, arrivalCount: 20, capacity: 4, drainBudget: 1);
+            QueueRun run = Run(false, 10_000_000, arrivalCount: 20, capacity: 4, drainBudget: 1, drainStart: 1_200_000);
             int observedCount = 0;
             for (int index = 0; index < run.Observed.Length; ++index)
             {
@@ -79,12 +79,12 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     ++observedCount;
                 }
             }
-            Assert.That(run.Dropped, Is.GreaterThan(0));
-            Assert.That(run.Dropped + observedCount, Is.EqualTo(20));
+            Assert.That(run.Dropped, Is.EqualTo(16));
+            Assert.That(observedCount, Is.EqualTo(4));
             Assert.That(run.Ordered, Is.True);
         }
 
-        private static QueueRun Run(bool stall, long frequency, int arrivalCount = ArrivalCount, int capacity = Capacity, int drainBudget = DrainBudget)
+        private static QueueRun Run(bool stall, long frequency, int arrivalCount = ArrivalCount, int capacity = Capacity, int drainBudget = DrainBudget, long? drainStart = null)
         {
             long spacing = frequency / 1_000;
             long frame = frequency / 500;
@@ -106,12 +106,12 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             int dropped = 0;
             int nextArrival = 0;
             long now = firstArrival;
-            long nextFrame = firstArrival;
+            long nextFrame = drainStart ?? firstArrival;
             Queue<int> queue = new();
 
-            while (nextArrival < arrivalCount || 0 < queue.Count)
+            void EnqueueDue(long tick)
             {
-                while (nextArrival < arrivalCount && arrivals[nextArrival] <= now)
+                while (nextArrival < arrivalCount && arrivals[nextArrival] <= tick)
                 {
                     if (capacity <= queue.Count)
                     {
@@ -124,6 +124,11 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     }
                     ++nextArrival;
                 }
+            }
+
+            while (nextArrival < arrivalCount || 0 < queue.Count)
+            {
+                EnqueueDue(now);
 
                 if (0 == queue.Count && nextArrival < arrivalCount)
                 {
@@ -145,6 +150,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                         completed[id] = completion;
                         observed[id] = true;
                         now = completion;
+                        EnqueueDue(now);
                         ++drained;
                     }
                     nextFrame += frame;
