@@ -66,6 +66,19 @@ scopes and the installation/cleanup evidence before closing #621. No control is 
 
 ## Apply and verify
 
+Before touching the host package, verify the admitted source and patch in a disposable directory. The runner checks the source, patch and candidate hashes, applies the patch to one
+copied file, and writes a receipt. It does not modify the live package.
+
+```bash
+python3 scripts/mcp/verify_pipeline_patch.py \
+  --source "$packagePath/Runtime/Common/BasePipelineServer.cs" \
+  --patch scripts/mcp/pipeline-0.8.0-exp.1-lifecycle.patch \
+  --output /tmp/pipeline-patch-verified
+```
+
+The command exits nonzero on a missing file, a mismatched hash, a non-empty output directory, an already-patched source, or a failed `git apply` preflight. Keep the receipt with
+the host evidence.
+
 Run these PowerShell commands on the host against the admitted embedded package. Set `$packagePath` to its resolved filesystem path and `$patchPath` to the patch's absolute path.
 Run the source hash check immediately before applying:
 
