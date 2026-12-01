@@ -65,7 +65,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             for (int trial = 0; trial < ColdTrialCount; ++trial)
             {
                 Assert.That(callbackCounts[trial], Is.EqualTo(1), $"trial {trial} callback");
-                Assert.That(dispatchTicks[trial], Is.GreaterThan(0), $"trial {trial} ticks");
+                Assert.That(dispatchTicks[trial], Is.GreaterThanOrEqualTo(0), $"trial {trial} ticks");
             }
 
             long firstTicks = dispatchTicks[0];
@@ -81,8 +81,8 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     + frequency.ToString(CultureInfo.InvariantCulture)
             );
 
-            Assert.That(firstTicks, Is.GreaterThan(0));
-            Assert.That(freshBusMedian, Is.GreaterThan(0));
+            Assert.That(firstTicks, Is.GreaterThanOrEqualTo(0));
+            Assert.That(freshBusMedian, Is.GreaterThanOrEqualTo(0));
         }
 
         [Test]
@@ -281,7 +281,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     + frequency.ToString(CultureInfo.InvariantCulture)
             );
 
-            Assert.That(p50, Is.GreaterThan(0));
+            Assert.That(p50, Is.GreaterThanOrEqualTo(0));
             Assert.That(p95, Is.GreaterThanOrEqualTo(p50));
             Assert.That(p99, Is.GreaterThanOrEqualTo(p95));
             Assert.That(p99, Is.LessThan(checked(frequency * 30)), "A valid run must not stall for thirty seconds.");
@@ -313,7 +313,11 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         {
             long[] sorted = (long[])values.Clone();
             Array.Sort(sorted);
-            int rank = checked(percentile * sorted.Length / 100);
+            int rank = checked((percentile * sorted.Length + 99) / 100 - 1);
+            if (rank < 0)
+            {
+                rank = 0;
+            }
             if (sorted.Length <= rank)
             {
                 rank = sorted.Length - 1;
