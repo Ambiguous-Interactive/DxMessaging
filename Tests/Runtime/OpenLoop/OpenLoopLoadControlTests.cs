@@ -68,8 +68,10 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             Array.Clear(completions, 0, OfferCount);
 
             long firstOffer = checked(Stopwatch.GetTimestamp() + frequency / 10);
-            // Keep the fixed arrival trace and the control's timing thresholds. The fixed
-            // allowance covers an ordinary host scheduler pause at the final offer.
+            /*
+                Keep the fixed arrival trace and the control's timing thresholds. The fixed
+                allowance covers an ordinary host scheduler pause at the final offer.
+            */
             long horizonEnd = checked(firstOffer + OfferCount * spacingTicks + frequency / 100);
             for (int id = 0; id < OfferCount; ++id)
             {
