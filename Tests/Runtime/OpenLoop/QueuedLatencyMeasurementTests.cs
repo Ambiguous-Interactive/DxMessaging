@@ -154,9 +154,11 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                             ++dropped;
                             continue;
                         }
-                        // Publish the enqueue timestamp before the item becomes visible. The
-                        // queue's release/acquire pair then guarantees a dequeuer never sees
-                        // an item without its timestamp.
+                        /*
+                            Publish the enqueue timestamp before the item becomes visible. The
+                            queue's release/acquire pair then guarantees a consumer never sees
+                            an item without its timestamp.
+                        */
                         enqueued[id] = Stopwatch.GetTimestamp();
                         queue.Enqueue(new QueuedMessage(id));
                     }
