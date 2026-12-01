@@ -123,6 +123,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     Path.GetTempPath(),
                     "dxm-process-cold-" + Guid.NewGuid().ToString("N") + "-" + launchIndex.ToString(CultureInfo.InvariantCulture) + ".txt"
                 );
+                string logPath = outputPath + ".log";
                 try
                 {
                     ProcessStartInfo start = new(executable)
