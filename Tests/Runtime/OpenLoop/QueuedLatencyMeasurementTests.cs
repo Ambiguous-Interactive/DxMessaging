@@ -125,6 +125,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             long[] dequeued = new long[QueuedMessageCount];
             long[] completed = new long[QueuedMessageCount];
             bool[] observed = new bool[QueuedMessageCount];
+            int[] ready = new int[QueuedMessageCount];
             ConcurrentQueue<QueuedMessage> queue = new();
             int queuedCount = 0;
             int dropped = 0;
@@ -154,13 +155,14 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                             ++dropped;
                             continue;
                         }
-                        /*
-                            Publish the enqueue timestamp before the item becomes visible. The
-                            queue's release/acquire pair then guarantees a consumer never sees
-                            an item without its timestamp.
-                        */
-                        enqueued[id] = Stopwatch.GetTimestamp();
                         queue.Enqueue(new QueuedMessage(id));
+                        enqueued[id] = Stopwatch.GetTimestamp();
+                        /*
+                            Publish readiness after the enqueue timestamp. The consumer waits for
+                            this flag before recording its dequeue tick, so producer time ends at
+                            the enqueue boundary and queue wait starts after it.
+                        */
+                        Volatile.Write(ref ready[id], 1);
                     }
                 }
                 catch (Exception exception)
