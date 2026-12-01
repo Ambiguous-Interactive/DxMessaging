@@ -53,7 +53,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         internal static bool TryParseLine(string line, out ProcessColdLatencySample sample)
         {
             sample = default;
-            if (string.IsNullOrEmpty(line) || !line.StartsWith(Prefix, StringComparison.Ordinal))
+            if (!HasPrefix(line))
             {
                 return false;
             }
@@ -105,7 +105,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 {
                     samples.Add(sample);
                 }
-                else if (!string.IsNullOrEmpty(line) && line.StartsWith(Prefix, StringComparison.Ordinal))
+                else if (HasPrefix(line))
                 {
                     throw new FormatException("Malformed process-cold observation: " + line);
                 }
@@ -143,6 +143,12 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             indices.CopyTo(orderedIndices);
             Array.Sort(orderedIndices);
             return new ProcessColdLatencySummary(ticks.Length, launchCount, frequency, Median(ticks), Quantile(ticks, 95), orderedIndices);
+        }
+
+        private static bool HasPrefix(string line)
+        {
+            return line == Prefix
+                || (!string.IsNullOrEmpty(line) && line.Length > Prefix.Length && line.StartsWith(Prefix, StringComparison.Ordinal) && line[Prefix.Length] == ' ');
         }
 
         private static long Median(long[] sorted)

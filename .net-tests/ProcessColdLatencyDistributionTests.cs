@@ -31,6 +31,13 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         public void MalformedPrefixedLinesFailClosedButUnrelatedLinesAreIgnored()
         {
             Assert.That(ProcessColdLatencyDistribution.TryParseLine("unrelated log line", out _), Is.False);
+            Assert.That(
+                ProcessColdLatencyDistribution.TryParseLine(
+                    ProcessColdLatencyDistribution.Prefix + "garbage launchIndex=1 launchCount=1 firstDispatchTicks=5 frequency=1000",
+                    out _
+                ),
+                Is.False
+            );
             Assert.That(ProcessColdLatencyDistribution.TryParseLine(ProcessColdLatencyDistribution.Prefix + " launchIndex=1 launchCount=1 firstDispatchTicks=5", out _), Is.False);
             Assert.Throws<FormatException>(() => ProcessColdLatencyDistribution.Summarize(new[] { ProcessColdLatencyDistribution.Prefix + " launchIndex=0" }));
         }
