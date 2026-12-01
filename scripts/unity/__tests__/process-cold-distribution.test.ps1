@@ -56,6 +56,12 @@ try {
     try { & $script -ArtifactsPath $conflict | Out-Null } catch { $failed = $true }
     Assert-True $failed 'conflicting duplicate observations must fail'
 
+    $zeroFrequency = New-Case 'zero-frequency'
+    Set-Content -LiteralPath (Join-Path $zeroFrequency 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=5 frequency=0 launchIndex=1 launchCount=1' -Encoding utf8
+    $failed = $false
+    try { & $script -ArtifactsPath $zeroFrequency | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'zero clock frequency must fail'
+
     $malformed = New-Case 'malformed'
     Set-Content -LiteralPath (Join-Path $malformed 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=abc frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8
     $failed = $false
