@@ -4077,6 +4077,54 @@ function Write-AnalyzerSetupDiagnostics {
     Write-Host "::endgroup::"
 }
 
+function Assert-NoPackageOwnedUnityWarnings {
+    param(
+        [string]$LogPath,
+        [Parameter(Mandatory = $true)][string]$Label,
+        [Parameter(Mandatory = $true)][string]$UnityVersion
+    )
+
+    # Unity 6.6 introduced the importer-version warning that #813 reported. Older
+    # editors keep the existing warn-as-error compiler gate and do not emit the
+    # importer warning class, so this scan is deliberately scoped to 6000.6+.
+    if ($UnityVersion -notmatch '^(?<major>\d+)\.(?<minor>\d+)') {
+        throw "Cannot parse the Unity version for the package warning scan: $UnityVersion"
+    }
+    $major = [int]$Matches['major']
+    $minor = [int]$Matches['minor']
+    if ($major -lt 6000 -or ($major -eq 6000 -and $minor -lt 6)) {
+        Write-Host "Package-owned warning scan skipped for Unity $UnityVersion; the warning class starts at 6000.6."
+        return
+    }
+
+    if (-not $LogPath -or -not (Test-Path -LiteralPath $LogPath -PathType Leaf)) {
+        throw "Cannot enforce the package-owned warning gate for $Label because the Unity log is missing: '$LogPath'."
+    }
+
+    # Match source-located compiler diagnostics and the importer-version warning.
+    # Runtime Debug.LogWarning output uses a different shape, so it does not match.
+    $patterns = @(
+        'Packages[\\/]com\.wallstop-studios\.dxmessaging[^\r\n]*:\s*(?:warning|error)\s',
+        'Assets[\\/]DxmCiSamples[^\r\n]*:\s*(?:warning|error)\s',
+        'Serialized file ["'']Packages[\\/]com\.wallstop-studios\.dxmessaging[^\r\n]*below the supported minimum'
+    )
+    $lines = @(
+        Select-String -LiteralPath $LogPath -Pattern $patterns -AllMatches -ErrorAction Stop |
+            ForEach-Object { $_.Line }
+    )
+    if ($lines.Length -eq 0) {
+        Write-Host "No package-owned Unity warnings or errors in $Label."
+        return
+    }
+
+    Write-Host "::group::Package-owned Unity warnings and errors ($Label)"
+    foreach ($line in $lines) {
+        Write-Host $line
+    }
+    Write-Host "::endgroup::"
+    throw "Detected $($lines.Length) package-owned Unity warning or error line(s) in $Label. Fix the package source instead of suppressing the log."
+}
+
 function Copy-SamplesForCompilation {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
@@ -9414,6 +9462,7 @@ try {
             Write-UnityBenignExitWarning -Label 'Compiler input preparation' -ExitCode $compilerInputExit -LogPath $compilerInputLogPath
         }
         Write-AnalyzerSetupDiagnostics -Project $ProjectPath -LogPath $compilerInputLogPath -Label "$TestMode compiler inputs"
+        Assert-NoPackageOwnedUnityWarnings -LogPath $compilerInputLogPath -Label "$TestMode compiler inputs" -UnityVersion $UnityVersion
         $compilerInputsBefore = @(foreach ($relative in @('Assets/csc.rsp', 'Assets/Editor/DxMessaging.BaseCallIgnore.txt')) {
             $inputPath = Join-Path $ProjectPath $relative
             $record = [ordered]@{ path = $relative; status = 'missing'; lengthBytes = 0; sha256 = ''; lastWriteUtc = '' }
@@ -9481,6 +9530,7 @@ try {
         }
         Write-AnalyzerSetupDiagnostics -Project $ProjectPath -LogPath $logPath -Label "$UnityVersion $TestMode test compile"
         Test-NUnitResults -Path $resultsPath -Label "Unity $UnityVersion $TestMode" -LogPath $logPath -Project $ProjectPath -UnityExitCode $runExit
+        Assert-NoPackageOwnedUnityWarnings -LogPath $logPath -Label "$UnityVersion $TestMode test compile" -UnityVersion $UnityVersion
     }
 } finally {
     foreach ($temporaryEnvironmentVariable in @(
