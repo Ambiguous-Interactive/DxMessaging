@@ -10,31 +10,51 @@ if (-not (Test-Path -LiteralPath $ArtifactsPath -PathType Container)) {
     throw "Process-cold artifacts path does not exist: $ArtifactsPath"
 }
 
-$logs = @()
+$sources = @()
 $primaryLog = Join-Path $ArtifactsPath 'player.log'
 if (Test-Path -LiteralPath $primaryLog -PathType Leaf) {
-    $logs += $primaryLog
+    $sources += [pscustomobject]@{ Path = $primaryLog; Kind = 'log' }
 }
-$repeatLogs = @(
-    Get-ChildItem -LiteralPath $ArtifactsPath -Recurse -File -Filter 'repeat-*-player.log' -ErrorAction SilentlyContinue |
+Get-ChildItem -LiteralPath $ArtifactsPath -Recurse -File -Filter 'repeat-*-player.log' -ErrorAction SilentlyContinue |
+    ForEach-Object { $sources += [pscustomobject]@{ Path = $_.FullName; Kind = 'log' } }
+$resultFiles = @(
+    Get-ChildItem -LiteralPath $ArtifactsPath -Recurse -File -Filter '*.xml' -ErrorAction SilentlyContinue |
         ForEach-Object { $_.FullName }
 )
-$logs += $repeatLogs
+foreach ($resultFile in $resultFiles) {
+    $sources += [pscustomobject]@{ Path = $resultFile; Kind = 'result' }
+}
 
 $pattern = '^DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=(\d+) frequency=(\d+) launchIndex=(\d+) launchCount=(\d+)$'
 $samples = @()
-foreach ($log in $logs) {
-    $found = @(Select-String -LiteralPath $log -Pattern '^DXM_PROCESS_COLD_FIRST_DISPATCH_V1' -ErrorAction SilentlyContinue)
-    foreach ($entry in $found) {
-        if ($entry.Line -notmatch $pattern) {
-            throw "Malformed process-cold observation in ${log}: $($entry.Line)"
+$seen = @{}
+foreach ($source in $sources) {
+    $lines = @()
+    if ($source.Kind -eq 'result') {
+        $text = Get-Content -LiteralPath $source.Path -Raw -ErrorAction SilentlyContinue
+        if (-not [string]::IsNullOrEmpty($text)) {
+            foreach ($match in [regex]::Matches($text, 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1[^\r\n<]*')) {
+                $lines += $match.Value.Trim()
+            }
         }
+    } else {
+        $lines = @(Select-String -LiteralPath $source.Path -Pattern '^DXM_PROCESS_COLD_FIRST_DISPATCH_V1' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line })
+    }
+    foreach ($line in $lines) {
+        if ($line -notmatch $pattern) {
+            throw "Malformed process-cold observation in $($source.Path): $($line)"
+        }
+        $launchIndex = [int]$Matches[3]
+        if ($seen.ContainsKey($launchIndex)) {
+            continue
+        }
+        $seen[$launchIndex] = $true
         $samples += [pscustomobject]@{
             Ticks       = [long]$Matches[1]
             Frequency   = [long]$Matches[2]
-            LaunchIndex = [int]$Matches[3]
+            LaunchIndex = $launchIndex
             LaunchCount = [int]$Matches[4]
-            Log         = $log
+            Log         = $source.Path
         }
     }
 }
@@ -83,7 +103,7 @@ $result = [ordered]@{
     medianTicks = $median
     p95Ticks    = $p95
     launchIndices = @($launchIndices | Sort-Object)
-    logs        = @($logs)
+    sources     = @($samples | ForEach-Object { $_.Log })
 }
 $json = $result | ConvertTo-Json -Depth 5
 if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
