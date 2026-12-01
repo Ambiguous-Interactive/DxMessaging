@@ -14,7 +14,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         private const int Repeats = 400;
         private const int Pairs = 96;
         private const double Noise = 0.10;
-        private const double OneSidedZ = 1.959963984540054;
+        private const double OneSidedZ = 1.6448536269514722;
         private const int Seed = 0x5100510;
 
         [Test]
