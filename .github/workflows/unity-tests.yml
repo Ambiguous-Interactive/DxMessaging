@@ -1161,6 +1161,21 @@ jobs:
               Write-Host "::notice::${build} result exists=$(Test-Path -LiteralPath $result -PathType Leaf)"
             }
 
+      - name: Clean process-cold Unity projects
+        if: always()
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $projectRoot = Join-Path $env:RUNNER_WORKSPACE 'dxm-u\6000.6.0f1-process-cold-${{ github.run_id }}'
+          $projects = @(Get-ChildItem -Path "$projectRoot*" -Directory -ErrorAction SilentlyContinue)
+          if ($projects.Count -eq 0) {
+            Write-Host "::notice::Process-cold Unity projects were already absent: $projectRoot*"
+          }
+          foreach ($project in $projects) {
+            Remove-Item -LiteralPath $project.FullName -Recurse -Force
+            Write-Host "::notice::Removed process-cold Unity project $($project.FullName)"
+          }
+
       - name: Redact process-cold artifacts
         id: redact_process_cold
         if: ${{ always() && steps.setup_node.outcome == 'success' && steps.install_dependencies.outcome == 'success' }}
