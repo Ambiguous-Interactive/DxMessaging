@@ -9308,6 +9308,13 @@ try {
                 -Project $ProjectPath `
                 -UnityExitCode $playerExitForValidation
 
+            if ($playerRunIndex -lt $StandalonePlayerRunCount) {
+                # Let the previous player release its executable and log handles before
+                # the next fresh launch. This is a process-cleanup boundary, not a test
+                # wait: each run still has its own results and player log.
+                Start-Sleep -Seconds 2
+            }
+
             if (-not [string]::IsNullOrWhiteSpace($canonicalProfileId)) {
                 & $profileValidatorPath `
                     -ProfilePath $resolvedCanonicalProfilePath `
