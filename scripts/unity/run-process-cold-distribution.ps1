@@ -28,6 +28,11 @@ try {
     Write-Host "::error::Process-cold run failed: $($_.Exception.Message)"
     throw
 }
-& (Join-Path $PSScriptRoot 'aggregate-process-cold.ps1') `
-    -ArtifactsPath $ArtifactsPath `
-    -OutputPath (Join-Path $ArtifactsPath 'distribution.json')
+try {
+    & (Join-Path $PSScriptRoot 'aggregate-process-cold.ps1') `
+        -ArtifactsPath $ArtifactsPath `
+        -OutputPath (Join-Path $ArtifactsPath 'distribution.json')
+} catch {
+    Write-Host "::error::Process-cold aggregation failed: $($_.Exception.Message)"
+    throw
+}

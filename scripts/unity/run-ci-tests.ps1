@@ -9260,20 +9260,25 @@ try {
                     $env:DXM_PILOT_CPU_WORK_PER_BATCH = $null
                     $env:DXM_PILOT_CPU_WORK_BY_SCENARIO = $null
                 }
-                $playerResult = Invoke-StandaloneTestPlayer `
-                    -EditorBuiltExePath $standaloneExe `
-                    -ResultsPath $currentResultsPath `
-                    -LogPath $currentPlayerLogPath `
-                    -RuntimeProfilePath $currentRuntimeProfilePath `
-                    -TimeoutSeconds $playerTimeoutSeconds `
-                    -HostConditionEvidencePath $hostConditionEvidencePath `
-                    -HostTelemetryEvidencePath $hostTelemetryEvidencePath `
-                    -HostTelemetryCpuProfilePath (Join-Path $ArtifactsPath 'performance-cpu-profile.json') `
-                    -ProcessEvidencePath $processEvidencePath `
-                    -ProcessorAffinityMask $StandalonePlayerProcessorAffinityMask `
-                    -PriorityClass $StandalonePlayerPriorityClass `
-                    -RunIndex $playerRunIndex `
-                    -RunCount $StandalonePlayerRunCount
+                try {
+                    $playerResult = Invoke-StandaloneTestPlayer `
+                        -EditorBuiltExePath $standaloneExe `
+                        -ResultsPath $currentResultsPath `
+                        -LogPath $currentPlayerLogPath `
+                        -RuntimeProfilePath $currentRuntimeProfilePath `
+                        -TimeoutSeconds $playerTimeoutSeconds `
+                        -HostConditionEvidencePath $hostConditionEvidencePath `
+                        -HostTelemetryEvidencePath $hostTelemetryEvidencePath `
+                        -HostTelemetryCpuProfilePath (Join-Path $ArtifactsPath 'performance-cpu-profile.json') `
+                        -ProcessEvidencePath $processEvidencePath `
+                        -ProcessorAffinityMask $StandalonePlayerProcessorAffinityMask `
+                        -PriorityClass $StandalonePlayerPriorityClass `
+                        -RunIndex $playerRunIndex `
+                        -RunCount $StandalonePlayerRunCount
+                } catch {
+                    Write-Host "::error::Standalone run $playerRunIndex/$StandalonePlayerRunCount failed before publishing results: $($_.Exception.Message)"
+                    throw
+                }
             } finally {
                 $env:DXM_PAIRED_BATCH_ORDER = $priorBatchOrder
                 $env:DXM_PILOT_CPU_WORK_PER_BATCH = $priorPilotWork

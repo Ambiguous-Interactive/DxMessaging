@@ -1127,6 +1127,33 @@ jobs:
             -CachePath $cachePath `
             -LicenseReturnOwner Central
 
+      - name: Report process-cold run artifacts on failure
+        if: ${{ steps.run_process_cold.outcome == 'failure' || cancelled() }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $root = '.artifacts/unity/6000.6.0f1-process-cold'
+          if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+            Write-Host "::error::Process-cold artifacts root is missing: $root"
+            exit 0
+          }
+          Get-ChildItem -LiteralPath $root -Recurse -File |
+            Select-Object -First 80 |
+            ForEach-Object {
+              $relative = $_.FullName.Substring((Resolve-Path -LiteralPath $root).Path.Length).TrimStart('\', '/')
+              Write-Host "::notice::process-cold artifact $relative size=$($_.Length)"
+            }
+          foreach ($run in @('run-01', 'run-02', 'run-03')) {
+            $log = Join-Path $root "same-player-repeats/$run/repeat-$($run.Substring(4))-player.log"
+            if (Test-Path -LiteralPath $log -PathType Leaf) {
+              Get-Content -LiteralPath $log -Tail 20 |
+                ForEach-Object { Write-Host "::error::${run}-log $_" }
+            } else {
+              Write-Host "::error::${run} player log is missing"
+            }
+            $result = Join-Path $root "same-player-repeats/$run/repeat-$($run.Substring(4))-results.xml"
+            Write-Host "::notice::${run} result exists=$(Test-Path -LiteralPath $result -PathType Leaf)"
+          }
       - name: Dump process-cold log tail on failure or cancellation
         if: ${{ steps.run_process_cold.outcome == 'failure' || cancelled() }}
         timeout-minutes: 5
