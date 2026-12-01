@@ -106,9 +106,10 @@ class PackageOwnedUnityWarningTests(unittest.TestCase):
         )
         self.assertEqual(code, 0, output)
 
-    def test_missing_log_passes(self):
+    def test_missing_log_fails_closed(self):
         code, output = self.run_scan(None)
-        self.assertEqual(code, 0, output)
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("log is missing", output)
 
     def test_runner_enforces_the_scan_after_test_results(self):
         source = RUNNER.read_text(encoding="utf-8")

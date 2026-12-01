@@ -4098,7 +4098,7 @@ function Assert-NoPackageOwnedUnityWarnings {
     }
 
     if (-not $LogPath -or -not (Test-Path -LiteralPath $LogPath -PathType Leaf)) {
-        return
+        throw "Cannot enforce the package-owned warning gate for $Label because the Unity log is missing: '$LogPath'."
     }
 
     # Match source-located compiler diagnostics and the importer-version warning.
