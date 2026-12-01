@@ -58,6 +58,11 @@ if (@($launchIndices | Select-Object -Unique).Count -ne $launchIndices.Count) {
 if ($launchIndices.Count -ne $launchCounts[0]) {
     throw "Expected $($launchCounts[0]) process-cold observations, found $($launchIndices.Count)."
 }
+$expectedIndices = 1..$launchCounts[0]
+$actualIndices = @($launchIndices | Sort-Object)
+if (($expectedIndices -join ',') -ne ($actualIndices -join ',')) {
+    throw "Process-cold launch indices must be 1..$($launchCounts[0]); found $($actualIndices -join ',')."
+}
 
 $sorted = @($samples | Sort-Object -Property Ticks)
 $middle = [int][Math]::Floor($sorted.Count / 2)
