@@ -128,8 +128,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 {
                     ProcessStartInfo start = new(executable)
                     {
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
+                        UseShellExecute = true,
                         WorkingDirectory = Path.GetDirectoryName(executable),
                         Arguments =
                             "-batchmode -nographics -logFile \""
