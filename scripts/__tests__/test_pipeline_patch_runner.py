@@ -27,6 +27,10 @@ def digest(value):
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def digest_file(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 @unittest.skipUnless(GIT, "git is not available")
 class PipelinePatchRunnerTests(unittest.TestCase):
     def run_runner(self, source, patch, output, **overrides):
@@ -51,8 +55,8 @@ class PipelinePatchRunnerTests(unittest.TestCase):
     def fixture(self, directory):
         source = directory / "BasePipelineServer.cs"
         patch = directory / "lifecycle.patch"
-        source.write_text(SOURCE, encoding="utf-8")
-        patch.write_text(PATCH, encoding="utf-8")
+        source.write_text(SOURCE, encoding="utf-8", newline="\n")
+        patch.write_text(PATCH, encoding="utf-8", newline="\n")
         return source, patch, directory / "output"
 
     def test_successful_application_retains_both_hashes_and_a_receipt(self):
@@ -80,7 +84,7 @@ class PipelinePatchRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="dxm-pipeline-patch-") as temp:
             directory = Path(temp)
             source, patch, output = self.fixture(directory)
-            source.write_text(PATCHED, encoding="utf-8")
+            source.write_text(PATCHED, encoding="utf-8", newline="\n")
             result = self.run_runner(source, patch, output, source_hash=digest(PATCHED), patched_hash=digest(PATCHED))
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("already matches the patched candidate", result.stderr)
@@ -119,8 +123,9 @@ class PipelinePatchRunnerTests(unittest.TestCase):
                 "+replacement line\n"
                 " line two\n",
                 encoding="utf-8",
+                newline="\n",
             )
-            result = self.run_runner(source, patch, output, patch_hash=digest(patch.read_text(encoding="utf-8")))
+            result = self.run_runner(source, patch, output, patch_hash=digest_file(patch))
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("preflight failed", result.stderr)
 

@@ -44,7 +44,7 @@ def fail(message: str) -> None:
 
 
 def run_git_apply(root: Path, patch: Path, check_only: bool) -> None:
-    command = ["git", "apply"]
+    command = ["git", "-c", "core.autocrlf=false", "apply"]
     if check_only:
         command.append("--check")
     command.append(str(patch))
