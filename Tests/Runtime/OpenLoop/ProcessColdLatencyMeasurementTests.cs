@@ -143,7 +143,19 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     };
                     using Process child = Process.Start(start);
                     Assert.That(child, Is.Not.Null, "Could not start a fresh player launch.");
-                    Assert.That(child.WaitForExit(ChildTimeoutMilliseconds), Is.True, "A fresh player launch timed out.");
+                    if (!child.WaitForExit(ChildTimeoutMilliseconds))
+                    {
+                        try
+                        {
+                            child.Kill();
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // The child exited between the timeout and the kill request.
+                        }
+                        child.WaitForExit(5_000);
+                        Assert.Fail("A fresh player launch timed out.");
+                    }
                     Assert.That(child.ExitCode, Is.Zero, "A fresh player launch failed.");
                     Assert.That(File.Exists(outputPath), Is.True, "A fresh player launch wrote no process-cold observation.");
                     lines.Add(File.ReadAllText(outputPath).Trim());
