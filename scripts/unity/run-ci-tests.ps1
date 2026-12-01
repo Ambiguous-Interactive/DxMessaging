@@ -53,6 +53,14 @@ param(
     [ValidateRange(1, 10)]
     [int]$StandalonePlayerRunCount = 1,
 
+    # Global launch identity for a caller that builds multiple independent players
+    # and aggregates their samples. Local run identity stays the loop index.
+    [ValidateRange(0, 10)]
+    [int]$StandalonePlayerLaunchIndex = 0,
+
+    [ValidateRange(0, 10)]
+    [int]$StandalonePlayerLaunchCount = 0,
+
     [string]$StandalonePlayerBatchOrders = '',
 
     [ValidateRange(0, 1000000)]
@@ -97,6 +105,16 @@ if (-not [string]::IsNullOrEmpty($StandalonePlayerBatchOrders)) {
 if ($StandalonePilotCpuWorkIterationsPerBatch -gt 0 -and $pilotBatchOrders.Count -eq 0) {
     throw '-StandalonePilotCpuWorkIterationsPerBatch requires -StandalonePlayerBatchOrders.'
 }
+if (($StandalonePlayerLaunchIndex -gt 0) -xor ($StandalonePlayerLaunchCount -gt 0)) {
+    throw 'StandalonePlayerLaunchIndex and StandalonePlayerLaunchCount must be provided together.'
+}
+if ($StandalonePlayerLaunchCount -gt 0 -and $StandalonePlayerRunCount -ne 1) {
+    throw 'Global launch identity requires one standalone launch per runner invocation.'
+}
+if ($StandalonePlayerLaunchIndex -gt $StandalonePlayerLaunchCount) {
+    throw 'StandalonePlayerLaunchIndex must not exceed StandalonePlayerLaunchCount.'
+}
+
 $pilotWorkVector = $null
 if (-not [string]::IsNullOrEmpty($StandalonePilotCpuWorkByScenario)) {
     if ($pilotBatchOrders.Count -eq 0 -or $StandalonePilotCpuWorkIterationsPerBatch -ne 0) {
@@ -9195,6 +9213,8 @@ try {
 
         for ($playerRunIndex = 1; $playerRunIndex -le $StandalonePlayerRunCount; $playerRunIndex++) {
             $runNumber = '{0:D2}' -f $playerRunIndex
+            $effectiveRunIndex = if ($StandalonePlayerLaunchIndex -gt 0) { $StandalonePlayerLaunchIndex } else { $playerRunIndex }
+            $effectiveRunCount = if ($StandalonePlayerLaunchCount -gt 0) { $StandalonePlayerLaunchCount } else { $StandalonePlayerRunCount }
             if ($playerRunIndex -eq 1) {
                 $currentResultsPath = $resultsPath
                 $currentPlayerLogPath = $playerLogPath
@@ -9273,8 +9293,8 @@ try {
                         -ProcessEvidencePath $processEvidencePath `
                         -ProcessorAffinityMask $StandalonePlayerProcessorAffinityMask `
                         -PriorityClass $StandalonePlayerPriorityClass `
-                        -RunIndex $playerRunIndex `
-                        -RunCount $StandalonePlayerRunCount
+                        -RunIndex $effectiveRunIndex `
+                        -RunCount $effectiveRunCount
                 } catch {
                     Write-Host "::error::Standalone run $playerRunIndex/$StandalonePlayerRunCount failed before publishing results: $($_.Exception.Message)"
                     throw
@@ -9308,7 +9328,7 @@ try {
             # hide behind the canonical first run's passing results.xml.
             Test-NUnitResults `
                 -Path $currentResultsPath `
-                -Label "Unity $UnityVersion standalone run $playerRunIndex/$StandalonePlayerRunCount" `
+                -Label "Unity $UnityVersion standalone run $effectiveRunIndex/$effectiveRunCount" `
                 -LogPath $currentPlayerLogPath `
                 -Project $ProjectPath `
                 -UnityExitCode $playerExitForValidation
