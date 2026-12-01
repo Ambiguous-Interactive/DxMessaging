@@ -154,8 +154,11 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                             ++dropped;
                             continue;
                         }
-                        queue.Enqueue(new QueuedMessage(id));
+                        // Publish the enqueue timestamp before the item becomes visible. The
+                        // queue's release/acquire pair then guarantees a dequeuer never sees
+                        // an item without its timestamp.
                         enqueued[id] = Stopwatch.GetTimestamp();
+                        queue.Enqueue(new QueuedMessage(id));
                     }
                 }
                 catch (Exception exception)
@@ -240,6 +243,9 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 waitTicks[id] = dequeued[id] - enqueued[id];
                 drainTicks[id] = completed[id] - dequeued[id];
                 totalTicks[id] = completed[id] - arrivals[id];
+                Assert.That(producerTicks[id], Is.GreaterThanOrEqualTo(0), $"message {id} producer");
+                Assert.That(waitTicks[id], Is.GreaterThanOrEqualTo(0), $"message {id} wait");
+                Assert.That(drainTicks[id], Is.GreaterThanOrEqualTo(0), $"message {id} drain");
                 Assert.That(totalTicks[id], Is.EqualTo(producerTicks[id] + waitTicks[id] + drainTicks[id]), $"message {id} split");
             }
 
