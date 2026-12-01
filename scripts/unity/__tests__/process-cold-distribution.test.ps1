@@ -33,7 +33,7 @@ try {
     $output = & $script -ArtifactsPath $valid -OutputPath (Join-Path $valid 'distribution.json')
     $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
     Assert-True ($line.Count -eq 1) 'expected one distribution line'
-    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 frequency=1000000') "unexpected distribution: $($line[0])"
+    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 p99Ticks=N/A meanIntervalTicks=N/A calibration=insufficient-samples') "unexpected distribution: $($line[0])"
     Assert-True (Test-Path -LiteralPath (Join-Path $valid 'distribution.json')) 'expected a distribution JSON file'
 
     $xml = New-Case 'xml'
@@ -47,7 +47,27 @@ try {
     $output = & $script -ArtifactsPath $xml
     $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
     Assert-True ($line.Count -eq 1) 'expected one XML distribution line'
-    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 frequency=1000000') "unexpected XML distribution: $($line[0])"
+    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 p99Ticks=N/A meanIntervalTicks=N/A calibration=insufficient-samples') "unexpected XML distribution: $($line[0])"
+
+    $five = New-Case 'five'
+    $fiveXml = '<test-run>'
+    foreach ($index in 1..5) {
+        $ticks = $index * 100
+        $fiveXml += "<output><![CDATA[DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=$ticks frequency=1000000 launchIndex=$index launchCount=5]]></output>"
+    }
+    $fiveXml += '</test-run>'
+    Set-Content -LiteralPath (Join-Path $five 'results.xml') -Value $fiveXml -Encoding utf8
+    $fiveJsonPath = Join-Path $five 'distribution.json'
+    $output = & $script -ArtifactsPath $five -OutputPath $fiveJsonPath -SourceRevision 'test-sha' -UnityVersion '6000.6.0f1'
+    $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
+    Assert-True ($line.Count -eq 1) 'expected one five-sample distribution line'
+    Assert-True ($line[0] -match 'count=5 launchCount=5 .*p99Ticks=500 meanIntervalTicks=\[161,439\] calibration=eligible source=test-sha unity=6000.6.0f1') "unexpected five-sample distribution: $($line[0])"
+    $fiveJson = Get-Content -LiteralPath $fiveJsonPath -Raw | ConvertFrom-Json
+    Assert-True ($fiveJson.schemaVersion -eq 2) 'expected schema version 2'
+    Assert-True ($fiveJson.sampleCount -eq 5 -and $fiveJson.buildCount -eq 5) 'expected five samples/builds'
+    Assert-True ($fiveJson.minimumCalibratedSamples -eq 5 -and $fiveJson.calibrationStatus -eq 'eligible') 'expected calibrated status'
+    Assert-True ($fiveJson.sourceRevision -eq 'test-sha' -and $fiveJson.unityVersion -eq '6000.6.0f1') 'expected source/Unity metadata'
+    Assert-True ($fiveJson.meanTicks -eq 300 -and $fiveJson.meanIntervalLowTicks -eq 161 -and $fiveJson.meanIntervalHighTicks -eq 439) 'expected mean interval' 
 
     $conflict = New-Case 'conflict'
     Set-Content -LiteralPath (Join-Path $conflict 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=100 frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8
