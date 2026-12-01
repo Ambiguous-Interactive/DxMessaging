@@ -1,5 +1,5 @@
 #if UNITY_2021_3_OR_NEWER
-namespace DxMessaging.Tests.Runtime.Benchmarks
+namespace DxMessaging.Tests.Runtime.OpenLoop
 {
     using System;
     using System.Diagnostics;
@@ -10,6 +10,7 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
     using DxMessaging.Core;
     using DxMessaging.Core.MessageBus;
     using DxMessaging.Core.Messages;
+    using DxMessaging.Tests;
     using NUnit.Framework;
 
     /// <summary>Raw immediate-dispatch burst traces for the #512 open-loop protocol screen.</summary>
@@ -24,7 +25,7 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
         public void FixedArrivalBurstRetainsEveryFinalHandlerCompletion(int burstSize)
         {
             Assert.That(Stopwatch.Frequency, Is.GreaterThanOrEqualTo(60));
-            using IDisposable registry = BenchmarkProtocol.IsolateIdleSweepRegistry();
+            using IDisposable registry = MessageBusInspection.IsolateIdleSweepRegistryForBenchmark();
             MessageBus bus = new() { DiagnosticsMode = false };
             MessageHandler handler = new(new InstanceId(0x5120_0001), bus) { active = true };
             long[] arrivals = new long[burstSize];
