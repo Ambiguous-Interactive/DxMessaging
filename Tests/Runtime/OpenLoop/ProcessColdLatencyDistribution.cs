@@ -176,7 +176,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         private static bool HasPrefix(string line)
         {
             return line == Prefix
-                || (!string.IsNullOrEmpty(line) && Prefix.Length < line.Length && line.StartsWith(Prefix, StringComparison.Ordinal) && line[Prefix.Length] == ' ');
+                || (!string.IsNullOrEmpty(line) && Prefix.Length < line.Length && line.StartsWith(Prefix, StringComparison.Ordinal) && char.IsWhiteSpace(line[Prefix.Length]));
         }
 
         private static long Median(long[] sorted)
@@ -186,7 +186,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             {
                 return sorted[middle];
             }
-            return checked((sorted[middle - 1] + sorted[middle]) / 2);
+            return sorted[middle - 1] + (sorted[middle] - sorted[middle - 1]) / 2;
         }
 
         private static long Quantile(long[] sorted, int percentile)

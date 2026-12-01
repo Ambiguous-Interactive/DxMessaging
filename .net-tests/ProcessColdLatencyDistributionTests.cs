@@ -42,6 +42,17 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             Assert.Throws<FormatException>(() => ProcessColdLatencyDistribution.Summarize(new[] { ProcessColdLatencyDistribution.Prefix + " launchIndex=0" }));
         }
 
+        [Test]
+        public void WhitespaceSeparatorsAndLongMedianAreHandled()
+        {
+            Assert.That(
+                ProcessColdLatencyDistribution.TryParseLine(ProcessColdLatencyDistribution.Prefix + "\tlaunchIndex=1 launchCount=1 firstDispatchTicks=5 frequency=1000", out _),
+                Is.False
+            );
+            ProcessColdLatencySummary summary = ProcessColdLatencyDistribution.Summarize(new[] { Line(1, 2, long.MaxValue, 1_000), Line(2, 2, long.MaxValue, 1_000) });
+            Assert.That(summary.MedianTicks, Is.EqualTo(long.MaxValue));
+        }
+
         private static string Line(int launchIndex, int launchCount, long ticks, long frequency)
         {
             return ProcessColdLatencyDistribution.Prefix
