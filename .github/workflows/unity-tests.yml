@@ -999,7 +999,7 @@ jobs:
           github.event.pull_request.head.repo.full_name == github.repository)
       }}
     runs-on: [self-hosted, Windows, RAM-64GB]
-    timeout-minutes: 360
+    timeout-minutes: 420
     permissions:
       actions: read
       contents: read
@@ -1108,7 +1108,7 @@ jobs:
       - name: Run process-cold distribution
         id: run_process_cold
         if: ${{ !cancelled() && steps.acquire_lock.outputs.acquired == 'true' }}
-        timeout-minutes: 60
+        timeout-minutes: 120
         shell: pwsh
         env:
           UNITY_EDITOR_PATH: ${{ steps.ensure_unity_editor.outputs.editor-path }}
@@ -1163,6 +1163,19 @@ jobs:
             }
             Write-Host "::notice::${run} result exists=$(Test-Path -LiteralPath $result -PathType Leaf)"
           }
+      - name: Clean process-cold Unity project
+        if: always()
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $projectPath = Join-Path $env:RUNNER_WORKSPACE 'dxm-u\6000.6.0f1-process-cold-${{ github.run_id }}'
+          if (Test-Path -LiteralPath $projectPath -PathType Container) {
+            Remove-Item -LiteralPath $projectPath -Recurse -Force
+            Write-Host "::notice::Removed process-cold Unity project $projectPath"
+          } else {
+            Write-Host "::notice::Process-cold Unity project was already absent: $projectPath"
+          }
+
       - name: Redact process-cold artifacts
         id: redact_process_cold
         if: ${{ always() && steps.setup_node.outcome == 'success' && steps.install_dependencies.outcome == 'success' }}
