@@ -51,6 +51,15 @@ try {
     try { & $script -ArtifactsPath $duplicate | Out-Null } catch { $failed = $true }
     Assert-True $failed 'duplicate launch index must fail'
 
+    $gap = New-Case 'gap'
+    Write-Product (Join-Path $gap 'player.log') 100 1000000 1 3
+    $repeat = Join-Path $gap 'same-player-repeats/run-03'
+    New-Item -ItemType Directory -Force -Path $repeat | Out-Null
+    Write-Product (Join-Path $repeat 'repeat-03-player.log') 300 1000000 3 3
+    $failed = $false
+    try { & $script -ArtifactsPath $gap | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'a missing launch index must fail'
+
     $frequency = New-Case 'frequency'
     Write-Product (Join-Path $frequency 'player.log') 100 1000000 1 2
     $repeat = Join-Path $frequency 'same-player-repeats/run-02'
