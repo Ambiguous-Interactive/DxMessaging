@@ -1,0 +1,54 @@
+#if UNITY_2021_3_OR_NEWER
+namespace DxMessaging.Tests.Runtime.OpenLoop
+{
+    using System.Diagnostics;
+    using System.Globalization;
+    using NUnit.Framework;
+    using UnityEngine;
+
+    /// <summary>
+    /// Captures the first bus dispatch at standalone player startup, before the ordinary test
+    /// suite. The hook is editor-inert; the assertion is a fresh-player observation only.
+    /// </summary>
+    internal static class ProcessColdLatencyStartupHook
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Capture()
+        {
+            if (Application.isEditor)
+            {
+                return;
+            }
+            ProcessColdLatencyProbe.Capture();
+        }
+    }
+
+    /// <summary>Reports the #512 process-cold first-dispatch observation.</summary>
+    public sealed class ProcessColdLatencyMeasurementTests
+    {
+        [Test]
+        public void PlayerStartupFirstDispatchWasCaptured()
+        {
+            if (Application.isEditor)
+            {
+                Assert.Ignore("Process-cold first dispatch is a standalone player observation.");
+            }
+
+            Assert.That(
+                ProcessColdLatencyProbe.TryGet(out long firstDispatchTicks, out long frequency, out string error),
+                Is.True,
+                "The standalone startup hook did not capture a first dispatch."
+            );
+            Assert.That(error, Is.Null);
+            Assert.That(firstDispatchTicks, Is.GreaterThanOrEqualTo(0));
+            Assert.That(frequency, Is.GreaterThanOrEqualTo(1_000));
+            TestContext.Out.WriteLine(
+                "DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks="
+                    + firstDispatchTicks.ToString(CultureInfo.InvariantCulture)
+                    + " frequency="
+                    + frequency.ToString(CultureInfo.InvariantCulture)
+            );
+        }
+    }
+}
+#endif
