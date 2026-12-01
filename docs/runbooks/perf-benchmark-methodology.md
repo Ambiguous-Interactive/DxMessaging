@@ -198,6 +198,24 @@ descriptive. A percentile of session p99 values describes session p99 variation;
 launches as the independent-unit count. Report the population interval and verdict as `N/A` when a bound is absent, while retaining the labeled descriptive observation. The exact
 reducer does not verify independence; source and session evidence must establish it before inference.
 
+### Standalone protocol controls
+
+The #512 control fixtures live in the core runtime test assembly, not the benchmark assembly. EditMode, PlayMode and standalone select them, so the ordinary Unity 6000.6 lane runs
+them in the IL2CPP player:
+
+- `OpenLoopBurstTraceTests` covers 1, 4, 16, 64, 128 and 256-message immediate bursts.
+- `OpenLoopLoadControlTests` covers idle, moderate, nominal-saturation and overload offered loads.
+- `OpenLoopTailControlTests` applies a deterministic 1% tail stall and checks the strict-upper p99 response.
+- `ColdLatencyControlTests` applies first-operation-only work and checks that only the cold sample moves.
+- `LatencyClockProbeTests` and `LatencyClockBatchProbeTests` retain timer-only, empty-callback and batched timestamp pairs.
+
+The standalone IL2CPP evidence for head `66444e81` (run `46552119008`) has 11 passing open-loop cases. Head `f70ace2a` (run `46556955997`) has both clock probes passing at 10 MHz.
+Head `32532a99` (run `46573232529`) has the cold control passing with `coldMedianTicks=200001`, `warmMedianTicks=0`, `repeatMedianTicks=0`, `workTicks=200000` and 16 trials. The
+raw observations are in the issue comments for [#512](https://github.com/Ambiguous-Interactive/DxMessaging/issues/512).
+
+These are deterministic protocol controls. They do not measure actual process-cold or queued player latency across fresh builds, and they do not establish calibrated acceptance.
+The #512 unit, interval and `N/A` rules above still apply.
+
 ## Build and runtime configuration
 
 The published numbers are measured under **Standalone IL2CPP + .NET Standard 2.1 + Release** in a true Release player. The published workflow omits allocation metrics because the
