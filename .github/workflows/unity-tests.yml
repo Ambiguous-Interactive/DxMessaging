@@ -988,6 +988,279 @@ jobs:
   # those runs unity-docs-gate.yml reports the same "Unity CI Success" context
   # green, so the required check never goes absent. A superseded pull-request
   # run fails its per-leg head guard before it can reach the lock.
+  process-cold:
+    name: Process-cold standalone distribution
+    # The dedicated process-cold assembly runs three fresh standalone launches and is
+    # required by the Unity CI Success aggregate below.
+    needs:
+      - runner-preflight
+    if: >-
+      ${{
+        github.event_name != 'pull_request' ||
+        (github.event.pull_request.user.login != 'dependabot[bot]' &&
+          github.event.pull_request.head.repo.full_name == github.repository)
+      }}
+    runs-on: [self-hosted, Windows, RAM-64GB]
+    timeout-minutes: 420
+    permissions:
+      actions: read
+      contents: read
+    concurrency:
+      group: unity-process-cold-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Require current PR head before setup
+        timeout-minutes: 2
+        uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/require-current-pr-head@720ef47f9ab352fbc9403363ca63ae8c487a2442 # v1.18.1
+        with:
+          github-token: ${{ github.token }}
+          pull-request-number: ${{ github.event.pull_request.number }}
+          expected-head-sha: ${{ github.event.pull_request.head.sha }}
+
+      - name: Require manually installed Unity editor
+        id: ensure_unity_editor
+        timeout-minutes: 10
+        uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/ensure-unity-editor@720ef47f9ab352fbc9403363ca63ae8c487a2442 # v1.18.1
+        with:
+          unity-version: "6000.6.0f1"
+          install-root: ${{ runner.tool_cache }}\u6-v3
+          provisioning-profile: StandaloneWindowsIl2Cpp
+          diagnostics-path: unity-editor-check.json
+          ci-managed-only: true
+          require-healthy-existing: true
+
+      - name: Enable Git long paths
+        timeout-minutes: 2
+        shell: pwsh
+        env:
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/dxm-gitconfig
+        run: git config --global core.longpaths true
+
+      - name: Checkout
+        timeout-minutes: 30
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        env:
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/dxm-gitconfig
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Print runner diagnostics
+        timeout-minutes: 2
+        uses: ./.github/actions/print-self-hosted-runner-diagnostics
+        with:
+          matrix-note: "process-cold standalone distribution"
+
+      - name: Setup Node.js
+        id: setup_node
+        timeout-minutes: 5
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+
+      - name: Install artifact tooling dependencies
+        id: install_dependencies
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $tooling = Join-Path $env:GITHUB_WORKSPACE '.artifacts/node-tooling'
+          New-Item -ItemType Directory -Path $tooling -Force | Out-Null
+          Copy-Item .github/artifact-tooling/package.json, .github/artifact-tooling/package-lock.json -Destination $tooling
+          npm ci --prefix "$tooling" --userconfig "$env:GITHUB_WORKSPACE/.npmrc" --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "NODE_PATH=$(Join-Path $tooling 'node_modules')" >> $env:GITHUB_ENV
+
+      - name: Require an MSVC C++ toolchain for IL2CPP
+        timeout-minutes: 3
+        shell: pwsh -NoProfile -NonInteractive -Command ". '{0}'"
+        run: ./scripts/unity/assert-msvc-toolchain.ps1
+
+      - name: Validate Unity license secrets
+        timeout-minutes: 2
+        uses: ./.github/actions/validate-unity-license
+        env:
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Acquire organization Unity lock
+        id: acquire_lock
+        timeout-minutes: 130
+        uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/acquire-build-lock@720ef47f9ab352fbc9403363ca63ae8c487a2442 # v1.18.1
+        with:
+          lock-name: wallstop-organization-builds
+          holder-id-suffix: 6000.6.0f1-process-cold
+          require-resource-lifecycle: "true"
+          minimum-release-cooldown-seconds: "0"
+          runner-id: ${{ runner.name }}
+          github-token: ${{ github.token }}
+          pull-request-number: ${{ github.event.pull_request.number }}
+          expected-head-sha: ${{ github.event.pull_request.head.sha }}
+          timeout-minutes: "120"
+        env:
+          BUILD_LOCK_APP_ID: ${{ secrets.BUILD_LOCK_APP_ID }}
+          BUILD_LOCK_APP_PRIVATE_KEY: ${{ secrets.BUILD_LOCK_APP_PRIVATE_KEY }}
+
+      - name: Require acquired Unity lock
+        if: ${{ steps.acquire_lock.outputs.acquired != 'true' }}
+        timeout-minutes: 1
+        shell: pwsh
+        run: exit 1
+
+      - name: Run process-cold distribution
+        id: run_process_cold
+        if: ${{ !cancelled() && steps.acquire_lock.outputs.acquired == 'true' }}
+        timeout-minutes: 120
+        shell: pwsh
+        env:
+          UNITY_EDITOR_PATH: ${{ steps.ensure_unity_editor.outputs.editor-path }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_ACCELERATOR_ENDPOINT: ${{ secrets.UNITY_ACCELERATOR_ENDPOINT }}
+        run: |
+          $projectPath = Join-Path $env:RUNNER_WORKSPACE 'dxm-u\6000.6.0f1-process-cold-${{ github.run_id }}'
+          $cachePath = Join-Path $env:RUNNER_WORKSPACE 'dxm-c\6000.6.0f1'
+          ./scripts/unity/run-process-cold-distribution.ps1 `
+            -UnityVersion '6000.6.0f1' `
+            -UnityInstallRoot (Join-Path $env:RUNNER_TOOL_CACHE 'u6-v3') `
+            -AssemblyNames 'WallstopStudios.DxMessaging.Tests.ProcessCold' `
+            -ArtifactsPath '.artifacts/unity/6000.6.0f1-process-cold' `
+            -ProjectPath $projectPath `
+            -CachePath $cachePath `
+            -LicenseReturnOwner Central
+
+      - name: Report process-cold run artifacts on failure
+        if: ${{ steps.run_process_cold.outcome == 'failure' || cancelled() }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $root = '.artifacts/unity/6000.6.0f1-process-cold'
+          if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+            Write-Host "::error::Process-cold artifacts root is missing: $root"
+            exit 0
+          }
+          Get-ChildItem -LiteralPath $root -Recurse -File |
+            Select-Object -First 80 |
+            ForEach-Object {
+              $relative = $_.FullName.Substring((Resolve-Path -LiteralPath $root).Path.Length).TrimStart('\', '/')
+              Write-Host "::notice::process-cold artifact $relative size=$($_.Length)"
+            }
+          Get-ChildItem -LiteralPath $root -Directory -Filter 'build-*' |
+            Sort-Object Name |
+            ForEach-Object {
+              $build = $_.Name
+              $log = Join-Path $_.FullName 'player.log'
+              if (Test-Path -LiteralPath $log -PathType Leaf) {
+                Get-Content -LiteralPath $log -Tail 20 |
+                  ForEach-Object { Write-Host "::error::${build}-log $_" }
+              } else {
+                Write-Host "::error::${build} player log is missing"
+              }
+              $result = Join-Path $_.FullName 'results.xml'
+              Write-Host "::notice::${build} result exists=$(Test-Path -LiteralPath $result -PathType Leaf)"
+            }
+
+      - name: Clean process-cold Unity projects
+        if: always()
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $projectRoot = Join-Path $env:RUNNER_WORKSPACE 'dxm-u\6000.6.0f1-process-cold-${{ github.run_id }}'
+          $projects = @(Get-ChildItem -Path "$projectRoot*" -Directory -ErrorAction SilentlyContinue)
+          if ($projects.Count -eq 0) {
+            Write-Host "::notice::Process-cold Unity projects were already absent: $projectRoot*"
+          }
+          foreach ($project in $projects) {
+            Remove-Item -LiteralPath $project.FullName -Recurse -Force
+            Write-Host "::notice::Removed process-cold Unity project $($project.FullName)"
+          }
+
+      - name: Redact process-cold artifacts
+        id: redact_process_cold
+        if: ${{ always() && steps.setup_node.outcome == 'success' && steps.install_dependencies.outcome == 'success' }}
+        timeout-minutes: 2
+        uses: ./.github/actions/redact-unity-artifacts
+        with:
+          paths: .artifacts/unity/6000.6.0f1-process-cold
+
+      - name: Upload process-cold artifacts
+        if: ${{ always() && steps.redact_process_cold.outcome == 'success' }}
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unity-6000.6.0f1-process-cold
+          path: .artifacts/unity/6000.6.0f1-process-cold
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Dump process-cold log tail on failure or cancellation
+        if: ${{ steps.run_process_cold.outcome == 'failure' || cancelled() }}
+        timeout-minutes: 5
+        uses: ./.github/actions/dump-unity-log-tail
+        with:
+          results-dir: .artifacts/unity/6000.6.0f1-process-cold
+          label: Process-cold standalone distribution
+
+      - name: Return Unity license
+        id: return_unity_license
+        if: ${{ always() && steps.acquire_lock.outputs.acquired == 'true' }}
+        timeout-minutes: 5
+        uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/return-unity-license@720ef47f9ab352fbc9403363ca63ae8c487a2442 # v1.18.1
+        with:
+          unity-version: 6000.6.0f1
+          tool-cache: ${{ runner.tool_cache }}
+          unity-email: ${{ secrets.UNITY_EMAIL }}
+          unity-password: ${{ secrets.UNITY_PASSWORD }}
+          evidence-suffix: process-cold
+
+      - name: Classify Unity cleanup evidence
+        id: cleanup_classification
+        if: ${{ always() && steps.acquire_lock.outputs.acquired == 'true' }}
+        timeout-minutes: 2
+        uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/classify-unity-cleanup-evidence@720ef47f9ab352fbc9403363ca63ae8c487a2442 # v1.18.1
+        with:
+          return-log-path: ${{ steps.return_unity_license.outputs.return-log-path }}
+          return-command-completed: ${{ steps.return_unity_license.outputs.return-command-completed }}
+          return-exit-code: ${{ steps.return_unity_license.outputs.return-exit-code }}
+          evidence-capture-complete: ${{ steps.return_unity_license.outputs.evidence-capture-complete }}
+          return-log-digest: ${{ steps.return_unity_license.outputs.return-log-digest }}
+
+      - name: Release organization Unity lock
+        id: release_unity_lock
+        if: always()
+        timeout-minutes: 5
+        uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/release-build-lock@720ef47f9ab352fbc9403363ca63ae8c487a2442 # v1.18.1
+        with:
+          lock-name: wallstop-organization-builds
+          holder-id-suffix: 6000.6.0f1-process-cold
+          runner-id: ${{ runner.name }}
+          resource-cleanup-status: ${{ steps.cleanup_classification.outputs.resource-cleanup-status }}
+          resource-health: ${{ steps.cleanup_classification.outputs.resource-health }}
+          resource-reason: ${{ steps.cleanup_classification.outputs.resource-reason }}
+        env:
+          BUILD_LOCK_APP_ID: ${{ secrets.BUILD_LOCK_APP_ID }}
+          BUILD_LOCK_APP_PRIVATE_KEY: ${{ secrets.BUILD_LOCK_APP_PRIVATE_KEY }}
+
+      - name: Require confirmed Unity cleanup
+        if: always()
+        timeout-minutes: 2
+        uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/require-confirmed-unity-cleanup@720ef47f9ab352fbc9403363ca63ae8c487a2442 # v1.18.1
+        with:
+          acquired: ${{ steps.acquire_lock.outputs.acquired }}
+          classification-complete: ${{ steps.cleanup_classification.outputs.classification-complete }}
+          cleanup-status: ${{ steps.cleanup_classification.outputs.resource-cleanup-status }}
+          cleanup-health: ${{ steps.cleanup_classification.outputs.resource-health }}
+          cleanup-reason: ${{ steps.cleanup_classification.outputs.resource-reason }}
+          release-outcome: ${{ steps.release_unity_lock.outcome }}
+          cleanup-result: ${{ steps.release_unity_lock.outputs.cleanup-result }}
+          released: ${{ steps.release_unity_lock.outputs.released }}
+          release-health: ${{ steps.release_unity_lock.outputs.resource-health }}
+          release-reason: ${{ steps.release_unity_lock.outputs.resource-reason }}
+          reservation-state: ${{ steps.release_unity_lock.outputs.reservation-state }}
+          reservation-id: ${{ steps.release_unity_lock.outputs.reservation-id }}
+          incident-id: ${{ steps.release_unity_lock.outputs.incident-id }}
+
   unity-ci-success:
     name: Unity CI Success
     permissions:
@@ -995,6 +1268,7 @@ jobs:
     needs:
       - runner-preflight
       - unity-tests
+      - process-cold
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1004,6 +1278,7 @@ jobs:
         env:
           RUNNER_PREFLIGHT_RESULT: ${{ needs.runner-preflight.result }}
           UNITY_TESTS_RESULT: ${{ needs.unity-tests.result }}
+          PROCESS_COLD_RESULT: ${{ needs.process-cold.result }}
           FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           DEPENDABOT_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' }}
         run: |
@@ -1011,7 +1286,9 @@ jobs:
           if [ "${FORK_PR}" = "true" ] || [ "${DEPENDABOT_PR}" = "true" ]; then
             test "${RUNNER_PREFLIGHT_RESULT}" = skipped
             test "${UNITY_TESTS_RESULT}" = skipped
+            test "${PROCESS_COLD_RESULT}" = skipped
           else
             test "${RUNNER_PREFLIGHT_RESULT}" = success
             test "${UNITY_TESTS_RESULT}" = success
+            test "${PROCESS_COLD_RESULT}" = success
           fi

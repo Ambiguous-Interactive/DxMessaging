@@ -492,7 +492,7 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
     }
     // prettier-ignore
     assert.match(job, new RegExp(`\\n    timeout-minutes: ${jobTimeout ?? (file === "unity-tests.yml" ? 1140 : 900)}\\n`), `${label}: lifecycle budget`);
-    if (["perf-numbers.yml", "unity-benchmarks.yml", "unity-tests.yml"].includes(file)) {
+    if (["perf-numbers.yml", "unity-benchmarks.yml", "unity-tests.yml"].includes(file) && jobId !== "process-cold") {
       assert.match(job, /\n      fail-fast: false\n      max-parallel: 1\n/, `${label} fairness`);
     }
     for (const action of [acquire, returnLicense, classify, release, gate]) {
@@ -523,7 +523,7 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
       [validationStep, /install-root: \$\{\{ runner\.tool_cache \}\}\\u6-v3\n/, `${label}: the gate must pin the trusted editor root`],
       [validationStep, /diagnostics-path: unity-editor-check\.json\n/, `${label}: the gate must write its diagnostics contract path`],
       [validationStep, /ci-managed-only: true\n[\s\S]*require-healthy-existing: true\n/, `${label}: the gate must refuse fallback installs`],
-      [validationStep, new RegExp(`provisioning-profile: ${escapeRegExp(UNITY_EDITOR_PROFILES[file])}\\n`), `${label}: the gate must use the reviewed provisioning profile`],
+      [validationStep, new RegExp(`provisioning-profile: ${escapeRegExp(jobId === "process-cold" ? "StandaloneWindowsIl2Cpp" : UNITY_EDITOR_PROFILES[file])}\\n`), `${label}: the gate must use the reviewed provisioning profile`],
       [credentialStep, /uses: \.\/\.github\/actions\/validate-unity-license/],
       [acquireStep, /\n        id: acquire_lock\n/],
       [acquireStep, /\n          require-resource-lifecycle: "true"\n          minimum-release-cooldown-seconds: "0"\n/, `${label}: require central lifecycle configuration and accept its cooldown`],
@@ -555,7 +555,7 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
     assert.doesNotMatch(returnStep, /continue-on-error:/);
 
     // prettier-ignore
-    if (file === "unity-tests.yml") { assert.match(readWorkflow(file), /consumer_install_validation:\n\s+description:.*\n\s+type: boolean\n\s+default: false/); for (const fragment of [/-VerifyConsumerInstalls/, /!inputs\.consumer_install_validation && steps\.compute_playmode/, /!inputs\.consumer_install_validation && steps\.compute_standalone/, /CONSUMER_INSTALL_VALIDATION: \$\{\{ inputs\.consumer_install_validation \}\}/]) assert.match(job, fragment, `${label}: consumer installs must remain manual-only and replace ordinary modes`); }
+    if (file === "unity-tests.yml" && jobId !== "process-cold") { assert.match(readWorkflow(file), /consumer_install_validation:\n\s+description:.*\n\s+type: boolean\n\s+default: false/); for (const fragment of [/-VerifyConsumerInstalls/, /!inputs\.consumer_install_validation && steps\.compute_playmode/, /!inputs\.consumer_install_validation && steps\.compute_standalone/, /CONSUMER_INSTALL_VALIDATION: \$\{\{ inputs\.consumer_install_validation \}\}/]) assert.match(job, fragment, `${label}: consumer installs must remain manual-only and replace ordinary modes`); }
     const parsedSteps = YAML.parse(job)[jobId].steps;
     const gateIndex = parsedSteps.findIndex((step) => step.id === "ensure_unity_editor");
     assert.ok(gateIndex >= 0, `${label}: editor gate step must exist`);
@@ -691,9 +691,10 @@ test("Unity CI Success aggregates enforce the closed trusted-skip result shape",
     const gate = job.steps[0];
     assert.equal(gate.shell, "bash");
     assert.equal(gate["continue-on-error"], undefined);
-    assert.deepEqual(Object.keys(gate.env), ["RUNNER_PREFLIGHT_RESULT", "UNITY_TESTS_RESULT", "FORK_PR", "DEPENDABOT_PR"]);
+    assert.deepEqual(Object.keys(gate.env), file === "unity-tests.yml" ? ["RUNNER_PREFLIGHT_RESULT", "UNITY_TESTS_RESULT", "PROCESS_COLD_RESULT", "FORK_PR", "DEPENDABOT_PR"] : ["RUNNER_PREFLIGHT_RESULT", "UNITY_TESTS_RESULT", "FORK_PR", "DEPENDABOT_PR"]);
     assert.equal(gate.env.RUNNER_PREFLIGHT_RESULT, `\${{ needs.${preflightJob}.result }}`);
     assert.equal(gate.env.UNITY_TESTS_RESULT, `\${{ needs.${licensedJob}.result }}`);
+    if (file === "unity-tests.yml") assert.equal(gate.env.PROCESS_COLD_RESULT, "${{ needs.process-cold.result }}");
     assert.equal(gate.env.FORK_PR, "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}");
     assert.equal(gate.env.DEPENDABOT_PR, "${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' }}");
     // Execute the exact committed gate script against its truth table: the
@@ -701,15 +702,17 @@ test("Unity CI Success aggregates enforce the closed trusted-skip result shape",
     // both jobs green, and any other result shape fails.
     const run = (env) => spawnSync(bash, ["-c", gate.run], { env: { ...process.env, ...env } }).status;
     const truthTable = [
-      ["fork pull requests skip green", { FORK_PR: "true", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "skipped", UNITY_TESTS_RESULT: "skipped" }, 0],
-      ["dependabot pull requests skip green", { FORK_PR: "false", DEPENDABOT_PR: "true", RUNNER_PREFLIGHT_RESULT: "skipped", UNITY_TESTS_RESULT: "skipped" }, 0],
-      ["trusted runs need both jobs green", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "success" }, 0],
-      ["a skipped licensed job on a trusted run is red", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "skipped", UNITY_TESTS_RESULT: "skipped" }, 1],
-      ["a partial trusted run is red", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "skipped" }, 1],
-      ["a failed licensed job is red", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "failure" }, 1],
-      ["a fork run that executed licensed work is red", { FORK_PR: "true", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "success" }, 1]
+      ["fork pull requests skip green", { FORK_PR: "true", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "skipped", UNITY_TESTS_RESULT: "skipped", PROCESS_COLD_RESULT: "skipped" }, 0],
+      ["dependabot pull requests skip green", { FORK_PR: "false", DEPENDABOT_PR: "true", RUNNER_PREFLIGHT_RESULT: "skipped", UNITY_TESTS_RESULT: "skipped", PROCESS_COLD_RESULT: "skipped" }, 0],
+      ["trusted runs need all jobs green", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "success", PROCESS_COLD_RESULT: "success" }, 0],
+      ["a skipped licensed job on a trusted run is red", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "skipped", UNITY_TESTS_RESULT: "skipped", PROCESS_COLD_RESULT: "skipped" }, 1],
+      ["a partial trusted run is red", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "skipped", PROCESS_COLD_RESULT: "success" }, 1],
+      ["a skipped process-cold job on a trusted run is red", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "success", PROCESS_COLD_RESULT: "skipped" }, 1],
+      ["a failed licensed job is red", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "failure", PROCESS_COLD_RESULT: "success" }, 1],
+      ["a failed process-cold job is red", { FORK_PR: "false", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "success", PROCESS_COLD_RESULT: "failure" }, 1],
+      ["a fork run that executed licensed work is red", { FORK_PR: "true", DEPENDABOT_PR: "false", RUNNER_PREFLIGHT_RESULT: "success", UNITY_TESTS_RESULT: "success", PROCESS_COLD_RESULT: "success" }, 1]
     ];
-    for (const [name, env, expected] of truthTable) {
+    for (const [name, env, expected] of truthTable.filter(([name]) => file === "unity-tests.yml" || !name.includes("process-cold"))) {
       assert.equal(run(env), expected, `${file}: ${name}`);
     }
   }

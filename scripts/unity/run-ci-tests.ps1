@@ -53,6 +53,14 @@ param(
     [ValidateRange(1, 10)]
     [int]$StandalonePlayerRunCount = 1,
 
+    # Global launch identity for a caller that builds multiple independent players
+    # and aggregates their samples. Local run identity stays the loop index.
+    [ValidateRange(0, 10)]
+    [int]$StandalonePlayerLaunchIndex = 0,
+
+    [ValidateRange(0, 10)]
+    [int]$StandalonePlayerLaunchCount = 0,
+
     [string]$StandalonePlayerBatchOrders = '',
 
     [ValidateRange(0, 1000000)]
@@ -97,6 +105,16 @@ if (-not [string]::IsNullOrEmpty($StandalonePlayerBatchOrders)) {
 if ($StandalonePilotCpuWorkIterationsPerBatch -gt 0 -and $pilotBatchOrders.Count -eq 0) {
     throw '-StandalonePilotCpuWorkIterationsPerBatch requires -StandalonePlayerBatchOrders.'
 }
+if (($StandalonePlayerLaunchIndex -gt 0) -xor ($StandalonePlayerLaunchCount -gt 0)) {
+    throw 'StandalonePlayerLaunchIndex and StandalonePlayerLaunchCount must be provided together.'
+}
+if ($StandalonePlayerLaunchCount -gt 0 -and $StandalonePlayerRunCount -ne 1) {
+    throw 'Global launch identity requires one standalone launch per runner invocation.'
+}
+if ($StandalonePlayerLaunchIndex -gt $StandalonePlayerLaunchCount) {
+    throw 'StandalonePlayerLaunchIndex must not exceed StandalonePlayerLaunchCount.'
+}
+
 $pilotWorkVector = $null
 if (-not [string]::IsNullOrEmpty($StandalonePilotCpuWorkByScenario)) {
     if ($pilotBatchOrders.Count -eq 0 -or $StandalonePilotCpuWorkIterationsPerBatch -ne 0) {
@@ -5964,7 +5982,9 @@ function Invoke-StandaloneTestPlayer {
         '-batchmode',
         '-nographics',
         '-logFile', '-',
-        '-dxmTestResults', $ResultsPath
+        '-dxmTestResults', $ResultsPath,
+        '-dxmPlayerRunIndex', $RunIndex.ToString([System.Globalization.CultureInfo]::InvariantCulture),
+        '-dxmPlayerRunCount', $RunCount.ToString([System.Globalization.CultureInfo]::InvariantCulture)
     )
     if (-not [string]::IsNullOrWhiteSpace($RuntimeProfilePath)) {
         $playerArgs += @('-dxmRuntimeProfile', $RuntimeProfilePath)
@@ -9193,6 +9213,8 @@ try {
 
         for ($playerRunIndex = 1; $playerRunIndex -le $StandalonePlayerRunCount; $playerRunIndex++) {
             $runNumber = '{0:D2}' -f $playerRunIndex
+            $effectiveRunIndex = if ($StandalonePlayerLaunchIndex -gt 0) { $StandalonePlayerLaunchIndex } else { $playerRunIndex }
+            $effectiveRunCount = if ($StandalonePlayerLaunchCount -gt 0) { $StandalonePlayerLaunchCount } else { $StandalonePlayerRunCount }
             if ($playerRunIndex -eq 1) {
                 $currentResultsPath = $resultsPath
                 $currentPlayerLogPath = $playerLogPath
@@ -9258,20 +9280,25 @@ try {
                     $env:DXM_PILOT_CPU_WORK_PER_BATCH = $null
                     $env:DXM_PILOT_CPU_WORK_BY_SCENARIO = $null
                 }
-                $playerResult = Invoke-StandaloneTestPlayer `
-                    -EditorBuiltExePath $standaloneExe `
-                    -ResultsPath $currentResultsPath `
-                    -LogPath $currentPlayerLogPath `
-                    -RuntimeProfilePath $currentRuntimeProfilePath `
-                    -TimeoutSeconds $playerTimeoutSeconds `
-                    -HostConditionEvidencePath $hostConditionEvidencePath `
-                    -HostTelemetryEvidencePath $hostTelemetryEvidencePath `
-                    -HostTelemetryCpuProfilePath (Join-Path $ArtifactsPath 'performance-cpu-profile.json') `
-                    -ProcessEvidencePath $processEvidencePath `
-                    -ProcessorAffinityMask $StandalonePlayerProcessorAffinityMask `
-                    -PriorityClass $StandalonePlayerPriorityClass `
-                    -RunIndex $playerRunIndex `
-                    -RunCount $StandalonePlayerRunCount
+                try {
+                    $playerResult = Invoke-StandaloneTestPlayer `
+                        -EditorBuiltExePath $standaloneExe `
+                        -ResultsPath $currentResultsPath `
+                        -LogPath $currentPlayerLogPath `
+                        -RuntimeProfilePath $currentRuntimeProfilePath `
+                        -TimeoutSeconds $playerTimeoutSeconds `
+                        -HostConditionEvidencePath $hostConditionEvidencePath `
+                        -HostTelemetryEvidencePath $hostTelemetryEvidencePath `
+                        -HostTelemetryCpuProfilePath (Join-Path $ArtifactsPath 'performance-cpu-profile.json') `
+                        -ProcessEvidencePath $processEvidencePath `
+                        -ProcessorAffinityMask $StandalonePlayerProcessorAffinityMask `
+                        -PriorityClass $StandalonePlayerPriorityClass `
+                        -RunIndex $effectiveRunIndex `
+                        -RunCount $effectiveRunCount
+                } catch {
+                    Write-Host "::error::Standalone run $playerRunIndex/$StandalonePlayerRunCount failed before publishing results: $($_.Exception.Message)"
+                    throw
+                }
             } finally {
                 $env:DXM_PAIRED_BATCH_ORDER = $priorBatchOrder
                 $env:DXM_PILOT_CPU_WORK_PER_BATCH = $priorPilotWork
@@ -9301,10 +9328,17 @@ try {
             # hide behind the canonical first run's passing results.xml.
             Test-NUnitResults `
                 -Path $currentResultsPath `
-                -Label "Unity $UnityVersion standalone run $playerRunIndex/$StandalonePlayerRunCount" `
+                -Label "Unity $UnityVersion standalone run $effectiveRunIndex/$effectiveRunCount" `
                 -LogPath $currentPlayerLogPath `
                 -Project $ProjectPath `
                 -UnityExitCode $playerExitForValidation
+
+            if ($playerRunIndex -lt $StandalonePlayerRunCount) {
+                # Let the previous player release its executable and log handles before
+                # the next fresh launch. This is a process-cleanup boundary, not a test
+                # wait: each run still has its own results and player log.
+                Start-Sleep -Seconds 2
+            }
 
             if (-not [string]::IsNullOrWhiteSpace($canonicalProfileId)) {
                 & $profileValidatorPath `
