@@ -36,6 +36,19 @@ try {
     Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 frequency=1000000') "unexpected distribution: $($line[0])"
     Assert-True (Test-Path -LiteralPath (Join-Path $valid 'distribution.json')) 'expected a distribution JSON file'
 
+    $xml = New-Case 'xml'
+    Set-Content -LiteralPath (Join-Path $xml 'results.xml') -Value @'
+<test-run>
+  <output>DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=100 frequency=1000000 launchIndex=1 launchCount=3</output>
+  <output>DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=200 frequency=1000000 launchIndex=2 launchCount=3</output>
+  <output>DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=300 frequency=1000000 launchIndex=3 launchCount=3</output>
+</test-run>
+'@ -Encoding utf8
+    $output = & $script -ArtifactsPath $xml
+    $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
+    Assert-True ($line.Count -eq 1) 'expected one XML distribution line'
+    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 frequency=1000000') "unexpected XML distribution: $($line[0])"
+
     $malformed = New-Case 'malformed'
     Set-Content -LiteralPath (Join-Path $malformed 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=abc frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8
     $failed = $false
