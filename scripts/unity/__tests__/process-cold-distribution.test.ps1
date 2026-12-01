@@ -63,7 +63,7 @@ try {
     Assert-True ($line.Count -eq 1) 'expected one five-sample distribution line'
     Assert-True ($line[0] -match 'count=5 launchCount=5 .*p99Ticks=500 meanIntervalTicks=\[161,439\] calibration=eligible source=test-sha unity=6000.6.0f1') "unexpected five-sample distribution: $($line[0])"
     $fiveJson = Get-Content -LiteralPath $fiveJsonPath -Raw | ConvertFrom-Json
-    Assert-True ($fiveJson.schemaVersion -eq 3) 'expected schema version 3'
+    Assert-True ($fiveJson.schemaVersion -eq 4) 'expected schema version 4'
     Assert-True ($fiveJson.sampleCount -eq 5 -and $fiveJson.buildCount -eq 5) 'expected five samples/builds'
     Assert-True ($fiveJson.minimumCalibratedSamples -eq 5 -and $fiveJson.calibrationStatus -eq 'eligible') 'expected calibrated status'
     Assert-True ($fiveJson.sourceRevision -eq 'test-sha' -and $fiveJson.unityVersion -eq '6000.6.0f1') 'expected source/Unity metadata'
@@ -74,9 +74,76 @@ try {
         Assert-True ($observation.launchIndex -eq ($observationIndex + 1)) 'raw observations must be ordered by launch index'
         Assert-True ($observation.firstDispatchTicks -eq (($observationIndex + 1) * 100)) 'raw observation ticks must be retained'
         Assert-True ($observation.frequency -eq 1000000) 'raw observation frequency must be retained'
-        $expectedHash = (Get-FileHash -LiteralPath $observation.source -Algorithm SHA256).Hash.ToLowerInvariant()
-        Assert-True ($observation.sourceSha256 -eq $expectedHash) "raw observation source hash must match: $($observation.source)"
+        $canonical = "DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=$($observation.firstDispatchTicks) frequency=$($observation.frequency) launchIndex=$($observation.launchIndex) launchCount=5"
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $expectedHash = (($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($canonical)) | ForEach-Object { $_.ToString('x2') }) -join '')
+        } finally {
+            $sha.Dispose()
+        }
+        Assert-True ($observation.observationSha256 -eq $expectedHash) "raw observation hash must match: $($observation.source)"
     }
+
+    $redaction = New-Case 'redaction-stability'
+    $redactionXml = '<test-run host="10.1.2.3">'
+    foreach ($index in 1..3) {
+        $ticks = $index * 100
+        $redactionXml += "<output><![CDATA[DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=$ticks frequency=1000000 launchIndex=$index launchCount=3]]></output>"
+    }
+    $redactionXml += '</test-run>'
+    Set-Content -LiteralPath (Join-Path $redaction 'results.xml') -Value $redactionXml -Encoding utf8
+    $beforePath = Join-Path $redaction 'before.json'
+    & $script -ArtifactsPath $redaction -OutputPath $beforePath | Out-Null
+    $before = Get-Content -LiteralPath $beforePath -Raw | ConvertFrom-Json
+    $beforeFileHash = (Get-FileHash -LiteralPath (Join-Path $redaction 'results.xml') -Algorithm SHA256).Hash
+    Set-Content -LiteralPath (Join-Path $redaction 'results.xml') -Value ($redactionXml -replace '10\.1\.2\.3', '[redacted:ipv4-address]') -Encoding utf8
+    $afterFileHash = (Get-FileHash -LiteralPath (Join-Path $redaction 'results.xml') -Algorithm SHA256).Hash
+    Assert-True ($beforeFileHash -ne $afterFileHash) 'the redaction fixture must change the retained file bytes'
+    $afterPath = Join-Path $redaction 'after.json'
+    & $script -ArtifactsPath $redaction -OutputPath $afterPath | Out-Null
+    $after = Get-Content -LiteralPath $afterPath -Raw | ConvertFrom-Json
+    Assert-True (@($before.observations).Count -eq @($after.observations).Count) 'redaction must not change the observation count'
+    for ($observationIndex = 0; $observationIndex -lt 3; ++$observationIndex) {
+        Assert-True (@($before.observations)[$observationIndex].observationSha256 -eq @($after.observations)[$observationIndex].observationSha256) 'redaction outside the marker must not change the observation binding'
+    }
+
+    $even = New-Case 'even-median'
+    foreach ($entry in @(@(1, 100), @(2, 103))) {
+        $build = Join-Path $even ('build-{0:D2}' -f $entry[0])
+        New-Item -ItemType Directory -Force -Path $build | Out-Null
+        Write-Product (Join-Path $build 'results.xml') $entry[1] 1000000 $entry[0] 2
+    }
+    $output = & $script -ArtifactsPath $even
+    $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
+    Assert-True ($line.Count -eq 1) 'expected one even-count distribution line'
+    Assert-True ($line[0] -match 'medianTicks=101 ') "an even-count median must floor the midpoint: $($line[0])"
+
+    $leadingZero = New-Case 'leading-zero-marker'
+    Set-Content -LiteralPath (Join-Path $leadingZero 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=0100 frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8
+    $failed = $false
+    try { & $script -ArtifactsPath $leadingZero | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'a leading-zero marker must fail the canonical producer pattern'
+
+    $wrongBuild = New-Case 'wrong-build-source'
+    $wrongBuild02 = Join-Path $wrongBuild 'build-02'
+    New-Item -ItemType Directory -Force -Path $wrongBuild02 | Out-Null
+    Write-Product (Join-Path $wrongBuild02 'results.xml') 100 1000000 1 1
+    $failed = $false
+    try { & $script -ArtifactsPath $wrongBuild -RequireResultSources | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'a launch must be sourced from its own build-NN results file'
+
+    $requireLog = New-Case 'require-results-log-source'
+    Write-Product (Join-Path $requireLog 'player.log') 100 1000000 1 1
+    $failed = $false
+    try { & $script -ArtifactsPath $requireLog -RequireResultSources | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'a log-sourced observation must fail when retained result sources are required'
+
+    $requireXml = New-Case 'require-results-xml-source'
+    $requireBuild = Join-Path $requireXml 'build-01'
+    New-Item -ItemType Directory -Force -Path $requireBuild | Out-Null
+    Write-Product (Join-Path $requireBuild 'results.xml') 100 1000000 1 1
+    $output = & $script -ArtifactsPath $requireXml -RequireResultSources
+    Assert-True (@($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' }).Count -eq 1) 'a build-NN results source must satisfy the retained-result requirement'
 
     $conflict = New-Case 'conflict'
     Set-Content -LiteralPath (Join-Path $conflict 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=100 frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8

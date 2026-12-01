@@ -36,7 +36,8 @@ const REDUCERS = Object.freeze(
       ["shipping-fidelity-matrix", reduceShippingFidelityMatrix],
       ["open-loop-editor-capture", (contents, options) => reduceCapture(contents, options)],
       ["editor-latency-clock-capture", (contents, options) => reduceCapture(contents, options, "editor-latency-clock-capture")],
-      ["managed-clock-fault-identity", (contents, options) => reduceCapture(contents, options, "managed-clock-fault-identity")]
+      ["managed-clock-fault-identity", (contents, options) => reduceCapture(contents, options, "managed-clock-fault-identity")],
+      ["process-cold-launches", (contents, options) => reduceCapture(contents, options, "process-cold-launches")]
     ].map(([artifactClass, reduce]) => [`${artifactClass}-v1`, { artifactClass, reduce }])
   )
 );
