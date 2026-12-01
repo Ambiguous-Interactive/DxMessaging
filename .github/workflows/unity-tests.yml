@@ -1056,6 +1056,7 @@ jobs:
           node-version: "26.13.1"
 
       - name: Install artifact tooling dependencies
+        id: install_dependencies
         timeout-minutes: 2
         shell: pwsh
         run: |
@@ -1123,7 +1124,8 @@ jobs:
             -AssemblyNames 'WallstopStudios.DxMessaging.Tests.ProcessCold' `
             -ArtifactsPath '.artifacts/unity/6000.6.0f1-process-cold' `
             -ProjectPath $projectPath `
-            -CachePath $cachePath
+            -CachePath $cachePath `
+            -LicenseReturnOwner Central
 
       - name: Dump process-cold log tail on failure or cancellation
         if: ${{ steps.run_process_cold.outcome == 'failure' || cancelled() }}
@@ -1132,16 +1134,6 @@ jobs:
         with:
           results-dir: .artifacts/unity/6000.6.0f1-process-cold
           label: Process-cold standalone distribution
-
-      - name: Upload process-cold artifacts
-        if: ${{ always() }}
-        timeout-minutes: 10
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: unity-6000.6.0f1-process-cold
-          path: .artifacts/unity/6000.6.0f1-process-cold
-          if-no-files-found: warn
-          retention-days: 14
 
       - name: Return Unity license
         id: return_unity_license

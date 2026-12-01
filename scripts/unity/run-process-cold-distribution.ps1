@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory = $true)][string]$ArtifactsPath,
     [Parameter(Mandatory = $true)][string]$ProjectPath,
     [Parameter(Mandatory = $true)][string]$CachePath,
-    [string]$AssemblyNames = ''
+    [string]$AssemblyNames = '',
+    [string]$LicenseReturnOwner = 'Central'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,7 +20,7 @@ $ErrorActionPreference = 'Stop'
     -ArtifactsPath $ArtifactsPath `
     -ProjectPath $ProjectPath `
     -CachePath $CachePath `
-    -LicenseReturnOwner Central `
+    -LicenseReturnOwner $LicenseReturnOwner `
     -ReleaseCodeOptimization `
     -ReleasePlayerBuild
 & (Join-Path $PSScriptRoot 'aggregate-process-cold.ps1') `
