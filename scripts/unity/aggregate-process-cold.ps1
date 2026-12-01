@@ -49,9 +49,13 @@ foreach ($source in $sources) {
             throw "Malformed process-cold observation in $($source.Path): $($line)"
         }
         $launchIndex = [int]$Matches[3]
+        $frequency = [long]$Matches[2]
+        if ($frequency -le 0) {
+            throw "Invalid process-cold clock frequency in $($source.Path): $frequency"
+        }
         $observation = [pscustomobject]@{
             Ticks       = [long]$Matches[1]
-            Frequency   = [long]$Matches[2]
+            Frequency   = $frequency
             LaunchIndex = $launchIndex
             LaunchCount = [int]$Matches[4]
             Log         = $source.Path
