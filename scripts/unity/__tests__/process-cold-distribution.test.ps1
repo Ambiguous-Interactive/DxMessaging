@@ -1,0 +1,74 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = 'Stop'
+$script = Join-Path (Split-Path -Parent $PSScriptRoot) 'aggregate-process-cold.ps1'
+$tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('dxm-process-cold-test-' + [Guid]::NewGuid().ToString('N'))
+
+function Assert-True([bool]$condition, [string]$message) {
+    if (-not $condition) {
+        throw $message
+    }
+}
+
+function New-Case([string]$name) {
+    $path = Join-Path $tempRoot $name
+    New-Item -ItemType Directory -Force -Path $path | Out-Null
+    return $path
+}
+
+function Write-Product([string]$path, [long]$ticks, [long]$frequency, [int]$index, [int]$count) {
+    Set-Content -LiteralPath $path -Value "DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=$ticks frequency=$frequency launchIndex=$index launchCount=$count" -Encoding utf8
+}
+
+try {
+    $valid = New-Case 'valid'
+    Write-Product (Join-Path $valid 'player.log') 100 1000000 1 3
+    $repeat2 = Join-Path $valid 'same-player-repeats/run-02'
+    $repeat3 = Join-Path $valid 'same-player-repeats/run-03'
+    New-Item -ItemType Directory -Force -Path $repeat2, $repeat3 | Out-Null
+    Write-Product (Join-Path $repeat2 'repeat-02-player.log') 200 1000000 2 3
+    Write-Product (Join-Path $repeat3 'repeat-03-player.log') 300 1000000 3 3
+    $output = & $script -ArtifactsPath $valid -OutputPath (Join-Path $valid 'distribution.json')
+    $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
+    Assert-True ($line.Count -eq 1) 'expected one distribution line'
+    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 frequency=1000000') "unexpected distribution: $($line[0])"
+    Assert-True (Test-Path -LiteralPath (Join-Path $valid 'distribution.json')) 'expected a distribution JSON file'
+
+    $malformed = New-Case 'malformed'
+    Set-Content -LiteralPath (Join-Path $malformed 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=abc frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8
+    $failed = $false
+    try { & $script -ArtifactsPath $malformed | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'malformed observation must fail'
+
+    $duplicate = New-Case 'duplicate'
+    Write-Product (Join-Path $duplicate 'player.log') 100 1000000 1 2
+    $repeat = Join-Path $duplicate 'same-player-repeats/run-02'
+    New-Item -ItemType Directory -Force -Path $repeat | Out-Null
+    Write-Product (Join-Path $repeat 'repeat-02-player.log') 200 1000000 1 2
+    $failed = $false
+    try { & $script -ArtifactsPath $duplicate | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'duplicate launch index must fail'
+
+    $frequency = New-Case 'frequency'
+    Write-Product (Join-Path $frequency 'player.log') 100 1000000 1 2
+    $repeat = Join-Path $frequency 'same-player-repeats/run-02'
+    New-Item -ItemType Directory -Force -Path $repeat | Out-Null
+    Write-Product (Join-Path $repeat 'repeat-02-player.log') 200 2000000 2 2
+    $failed = $false
+    try { & $script -ArtifactsPath $frequency | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'mixed clock frequency must fail'
+
+    $missing = New-Case 'missing'
+    $failed = $false
+    try { & $script -ArtifactsPath $missing | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'missing observations must fail'
+
+    Write-Output 'process-cold distribution tests passed'
+}
+finally {
+    if (Test-Path -LiteralPath $tempRoot) {
+        Remove-Item -LiteralPath $tempRoot -Recurse -Force
+    }
+}

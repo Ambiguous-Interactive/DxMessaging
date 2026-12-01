@@ -1,0 +1,28 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)][string]$UnityVersion,
+    [Parameter(Mandatory = $true)][string]$UnityInstallRoot,
+    [Parameter(Mandatory = $true)][string]$ArtifactsPath,
+    [Parameter(Mandatory = $true)][string]$ProjectPath,
+    [Parameter(Mandatory = $true)][string]$CachePath,
+    [string]$AssemblyNames = ''
+)
+
+$ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'run-ci-tests.ps1') `
+    -UnityVersion $UnityVersion `
+    -UnityInstallRoot $UnityInstallRoot `
+    -TestMode standalone `
+    -TestCategory ProcessCold `
+    -StandalonePlayerRunCount 3 `
+    -AssemblyNames $AssemblyNames `
+    -ArtifactsPath $ArtifactsPath `
+    -ProjectPath $ProjectPath `
+    -CachePath $CachePath `
+    -LicenseReturnOwner Central `
+    -ReleaseCodeOptimization `
+    -ReleasePlayerBuild
+& (Join-Path $PSScriptRoot 'aggregate-process-cold.ps1') `
+    -ArtifactsPath $ArtifactsPath `
+    -OutputPath (Join-Path $ArtifactsPath 'distribution.json')

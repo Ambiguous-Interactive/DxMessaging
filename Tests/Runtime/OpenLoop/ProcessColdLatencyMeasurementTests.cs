@@ -39,6 +39,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
     }
 
     /// <summary>Reports the #512 process-cold first-dispatch observation.</summary>
+    [Category("ProcessCold")]
     public sealed class ProcessColdLatencyMeasurementTests
     {
         [Test]
