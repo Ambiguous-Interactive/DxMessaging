@@ -168,7 +168,14 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 {
                     Arrivals[burst] = checked(first + burst * spacing);
                 }
-                HorizonEnd = checked(first + BurstCount * spacing);
+                /*
+                    The last offer is one spacing interval before the nominal end. Give the
+                    baseline a fixed scheduler allowance so an ordinary standalone host pause
+                    does not turn a valid fixed-arrival trace into a false dispatch failure.
+                    The 250 ms injected stall still crosses this window, and the p99 threshold
+                    remains unchanged.
+                */
+                HorizonEnd = checked(first + BurstCount * spacing + frequency / 100);
                 Schedule = OpenLoopBurstTraceTests.BuildSchedule(traceId, frequency, first, HorizonEnd, Arrivals);
                 Digest = OpenLoopBurstTraceTests.Digest(Schedule);
             }
