@@ -1,11 +1,10 @@
-namespace DxMessaging.Tests.Runtime.OpenLoop
+namespace DxMessaging.Tests.ProcessCold
 {
     using System;
     using System.Diagnostics;
     using DxMessaging.Core;
     using DxMessaging.Core.MessageBus;
     using DxMessaging.Core.Messages;
-    using DxMessaging.Tests;
 
     /// <summary>
     /// One-shot first-dispatch probe for the #512 process-cold protocol. The Unity startup hook
@@ -39,7 +38,6 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 _launchCount = launchCount;
                 try
                 {
-                    using IDisposable registry = IsolateIdleSweepRegistry();
                     MessageBus bus = new() { DiagnosticsMode = false };
                     MessageHandler handler = new(new InstanceId(0x5120_3000), bus) { active = true };
                     int calls = 0;
@@ -96,15 +94,6 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 _launchCount = 1;
                 _error = null;
             }
-        }
-
-        private static IDisposable IsolateIdleSweepRegistry()
-        {
-#if UNITY_2021_3_OR_NEWER
-            return MessageBusInspection.IsolateIdleSweepRegistryForBenchmark();
-#else
-            return null;
-#endif
         }
 
         private readonly struct ProcessColdMessage : IUntargetedMessage { }

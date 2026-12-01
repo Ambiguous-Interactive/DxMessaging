@@ -1,5 +1,5 @@
 #if UNITY_2021_3_OR_NEWER
-namespace DxMessaging.Tests.Runtime.OpenLoop
+namespace DxMessaging.Tests.ProcessCold
 {
     using System;
     using System.Diagnostics;
