@@ -128,7 +128,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     else
                     {
                         queue.Enqueue(nextArrival);
-                        enqueued[nextArrival] = now;
+                        enqueued[nextArrival] = arrivals[nextArrival];
                     }
                     ++nextArrival;
                 }
