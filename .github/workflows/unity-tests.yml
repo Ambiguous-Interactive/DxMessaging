@@ -990,6 +990,8 @@ jobs:
   # run fails its per-leg head guard before it can reach the lock.
   process-cold:
     name: Process-cold standalone distribution
+    # The dedicated process-cold assembly runs three fresh standalone launches and is
+    # required by the Unity CI Success aggregate below.
     needs:
       - runner-preflight
     if: >-
