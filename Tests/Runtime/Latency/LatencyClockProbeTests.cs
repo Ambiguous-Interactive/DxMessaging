@@ -1,5 +1,5 @@
 #if UNITY_2021_3_OR_NEWER
-namespace DxMessaging.Tests.Runtime.Benchmarks
+namespace DxMessaging.Tests.Runtime.Latency
 {
     using System;
     using System.Diagnostics;

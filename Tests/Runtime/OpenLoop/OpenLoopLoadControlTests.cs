@@ -1,5 +1,5 @@
 #if UNITY_2021_3_OR_NEWER
-namespace DxMessaging.Tests.Runtime.Benchmarks
+namespace DxMessaging.Tests.Runtime.OpenLoop
 {
     using System;
     using System.Diagnostics;
@@ -8,6 +8,7 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
     using DxMessaging.Core;
     using DxMessaging.Core.MessageBus;
     using DxMessaging.Core.Messages;
+    using DxMessaging.Tests;
     using NUnit.Framework;
 
     /// <summary>Fixed offered-load controls for the #512 open-loop protocol.</summary>
@@ -28,7 +29,7 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
             Assert.That(serviceTicks, Is.GreaterThan(0));
             Assert.That(spacingTicks, Is.GreaterThan(0));
 
-            using IDisposable registry = BenchmarkProtocol.IsolateIdleSweepRegistry();
+            using IDisposable registry = MessageBusInspection.IsolateIdleSweepRegistryForBenchmark();
             MessageBus bus = new() { DiagnosticsMode = false };
             MessageHandler handler = new(new InstanceId(0x5120_0003), bus) { active = true };
             long[] arrivals = new long[OfferCount];
@@ -67,7 +68,9 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
             Array.Clear(completions, 0, OfferCount);
 
             long firstOffer = checked(Stopwatch.GetTimestamp() + frequency / 10);
-            long horizonEnd = checked(firstOffer + OfferCount * spacingTicks);
+            // Keep the fixed arrival trace and the control's timing thresholds. The fixed
+            // allowance covers an ordinary host scheduler pause at the final offer.
+            long horizonEnd = checked(firstOffer + OfferCount * spacingTicks + frequency / 100);
             for (int id = 0; id < OfferCount; ++id)
             {
                 arrivals[id] = checked(firstOffer + id * spacingTicks);

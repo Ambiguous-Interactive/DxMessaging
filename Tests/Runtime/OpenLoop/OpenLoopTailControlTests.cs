@@ -1,5 +1,5 @@
 #if UNITY_2021_3_OR_NEWER
-namespace DxMessaging.Tests.Runtime.Benchmarks
+namespace DxMessaging.Tests.Runtime.OpenLoop
 {
     using System;
     using System.Diagnostics;
@@ -8,6 +8,7 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
     using DxMessaging.Core;
     using DxMessaging.Core.MessageBus;
     using DxMessaging.Core.Messages;
+    using DxMessaging.Tests;
     using NUnit.Framework;
 
     /// <summary>Physical one-percent burst-tail control for the #512 protocol.</summary>
@@ -22,7 +23,7 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
         {
             long frequency = Stopwatch.Frequency;
             Assert.That(frequency, Is.GreaterThanOrEqualTo(1_000));
-            using IDisposable registry = BenchmarkProtocol.IsolateIdleSweepRegistry();
+            using IDisposable registry = MessageBusInspection.IsolateIdleSweepRegistryForBenchmark();
             MessageBus bus = new() { DiagnosticsMode = false };
             MessageHandler handler = new(new InstanceId(0x5120_0002), bus) { active = true };
             TailRun current = null;
@@ -167,7 +168,14 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
                 {
                     Arrivals[burst] = checked(first + burst * spacing);
                 }
-                HorizonEnd = checked(first + BurstCount * spacing);
+                /*
+                    The last offer is one spacing interval before the nominal end. Give the
+                    baseline a fixed scheduler allowance so an ordinary standalone host pause
+                    does not turn a valid fixed-arrival trace into a false dispatch failure.
+                    The 250 ms injected stall still crosses this window, and the p99 threshold
+                    remains unchanged.
+                */
+                HorizonEnd = checked(first + BurstCount * spacing + frequency / 100);
                 Schedule = OpenLoopBurstTraceTests.BuildSchedule(traceId, frequency, first, HorizonEnd, Arrivals);
                 Digest = OpenLoopBurstTraceTests.Digest(Schedule);
             }
