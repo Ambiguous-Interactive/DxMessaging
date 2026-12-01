@@ -11,7 +11,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-& (Join-Path $PSScriptRoot 'run-ci-tests.ps1') `
+try {
+    & (Join-Path $PSScriptRoot 'run-ci-tests.ps1') `
     -UnityVersion $UnityVersion `
     -UnityInstallRoot $UnityInstallRoot `
     -TestMode standalone `
@@ -20,9 +21,13 @@ $ErrorActionPreference = 'Stop'
     -ArtifactsPath $ArtifactsPath `
     -ProjectPath $ProjectPath `
     -CachePath $CachePath `
-    -LicenseReturnOwner $LicenseReturnOwner `
-    -ReleaseCodeOptimization `
-    -ReleasePlayerBuild
+        -LicenseReturnOwner $LicenseReturnOwner `
+        -ReleaseCodeOptimization `
+        -ReleasePlayerBuild
+} catch {
+    Write-Host "::error::Process-cold run failed: $($_.Exception.Message)"
+    throw
+}
 & (Join-Path $PSScriptRoot 'aggregate-process-cold.ps1') `
     -ArtifactsPath $ArtifactsPath `
     -OutputPath (Join-Path $ArtifactsPath 'distribution.json')
