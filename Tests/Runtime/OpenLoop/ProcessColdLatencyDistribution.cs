@@ -62,29 +62,57 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             int launchCount = -1;
             long firstDispatchTicks = -1;
             long frequency = -1;
+            bool hasLaunchIndex = false;
+            bool hasLaunchCount = false;
+            bool hasFirstDispatchTicks = false;
+            bool hasFrequency = false;
             string[] tokens = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             for (int index = 1; index < tokens.Length; ++index)
             {
                 string[] pair = tokens[index].Split(new[] { '=' }, 2);
                 if (pair.Length != 2)
                 {
-                    continue;
+                    return false;
                 }
+
                 switch (pair[0])
                 {
                     case "launchIndex":
-                        int.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out launchIndex);
+                        if (hasLaunchIndex || !int.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out launchIndex))
+                        {
+                            return false;
+                        }
+                        hasLaunchIndex = true;
                         break;
                     case "launchCount":
-                        int.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out launchCount);
+                        if (hasLaunchCount || !int.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out launchCount))
+                        {
+                            return false;
+                        }
+                        hasLaunchCount = true;
                         break;
                     case "firstDispatchTicks":
-                        long.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out firstDispatchTicks);
+                        if (hasFirstDispatchTicks || !long.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out firstDispatchTicks))
+                        {
+                            return false;
+                        }
+                        hasFirstDispatchTicks = true;
                         break;
                     case "frequency":
-                        long.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out frequency);
+                        if (hasFrequency || !long.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out frequency))
+                        {
+                            return false;
+                        }
+                        hasFrequency = true;
                         break;
+                    default:
+                        return false;
                 }
+            }
+
+            if (!hasLaunchIndex || !hasLaunchCount || !hasFirstDispatchTicks || !hasFrequency)
+            {
+                return false;
             }
 
             if (launchIndex < 1 || launchCount < 1 || launchCount < launchIndex || firstDispatchTicks < 0 || frequency < 1_000)
