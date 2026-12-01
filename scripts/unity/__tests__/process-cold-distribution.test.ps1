@@ -57,10 +57,17 @@ try {
     }
     $fiveXml += '</test-run>'
     Set-Content -LiteralPath (Join-Path $five 'results.xml') -Value $fiveXml -Encoding utf8
-    $output = & $script -ArtifactsPath $five
+    $fiveJsonPath = Join-Path $five 'distribution.json'
+    $output = & $script -ArtifactsPath $five -OutputPath $fiveJsonPath -SourceRevision 'test-sha' -UnityVersion '6000.6.0f1'
     $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
     Assert-True ($line.Count -eq 1) 'expected one five-sample distribution line'
-    Assert-True ($line[0] -match 'count=5 launchCount=5 .*p99Ticks=500 .*calibration=eligible') "unexpected five-sample distribution: $($line[0])"
+    Assert-True ($line[0] -match 'count=5 launchCount=5 .*p99Ticks=500 meanIntervalTicks=\[161,439\] calibration=eligible source=test-sha unity=6000.6.0f1') "unexpected five-sample distribution: $($line[0])"
+    $fiveJson = Get-Content -LiteralPath $fiveJsonPath -Raw | ConvertFrom-Json
+    Assert-True ($fiveJson.schemaVersion -eq 2) 'expected schema version 2'
+    Assert-True ($fiveJson.sampleCount -eq 5 -and $fiveJson.buildCount -eq 5) 'expected five samples/builds'
+    Assert-True ($fiveJson.minimumCalibratedSamples -eq 5 -and $fiveJson.calibrationStatus -eq 'eligible') 'expected calibrated status'
+    Assert-True ($fiveJson.sourceRevision -eq 'test-sha' -and $fiveJson.unityVersion -eq '6000.6.0f1') 'expected source/Unity metadata'
+    Assert-True ($fiveJson.meanTicks -eq 300 -and $fiveJson.meanIntervalLowTicks -eq 161 -and $fiveJson.meanIntervalHighTicks -eq 439) 'expected mean interval' 
 
     $conflict = New-Case 'conflict'
     Set-Content -LiteralPath (Join-Path $conflict 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=100 frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8
