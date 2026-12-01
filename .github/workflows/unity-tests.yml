@@ -1125,6 +1125,7 @@ jobs:
             -UnityVersion '6000.6.0f1' `
             -UnityInstallRoot (Join-Path $env:RUNNER_TOOL_CACHE 'u6-v3') `
             -AssemblyNames 'WallstopStudios.DxMessaging.Tests.ProcessCold' `
+            -SourceRevision '${{ github.event.pull_request.head.sha || github.sha }}' `
             -ArtifactsPath '.artifacts/unity/6000.6.0f1-process-cold' `
             -ProjectPath $projectPath `
             -CachePath $cachePath `

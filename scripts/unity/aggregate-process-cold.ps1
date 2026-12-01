@@ -105,6 +105,23 @@ if (($expectedIndices -join ',') -ne ($actualIndices -join ',')) {
 }
 
 $sorted = @($samples | Sort-Object -Property Ticks)
+$sourceHashes = @{}
+foreach ($sample in $samples) {
+    if (-not $sourceHashes.ContainsKey($sample.Log)) {
+        $sourceHashes[$sample.Log] = (Get-FileHash -LiteralPath $sample.Log -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+}
+$rawObservations = @(
+    $samples | Sort-Object -Property LaunchIndex | ForEach-Object {
+        [ordered]@{
+            launchIndex         = $_.LaunchIndex
+            firstDispatchTicks  = $_.Ticks
+            frequency           = $_.Frequency
+            source              = $_.Log
+            sourceSha256        = $sourceHashes[$_.Log]
+        }
+    }
+)
 $middle = [int][Math]::Floor($sorted.Count / 2)
 $median = if (($sorted.Count % 2) -eq 1) {
     $sorted[$middle].Ticks
@@ -142,7 +159,7 @@ if ($calibrated) {
 }
 
 $result = [ordered]@{
-    schemaVersion           = 2
+    schemaVersion           = 3
     sourceRevision          = $SourceRevision
     unityVersion            = $UnityVersion
     sampleCount             = $sorted.Count
@@ -158,6 +175,7 @@ $result = [ordered]@{
     meanIntervalHighTicks   = $meanIntervalHighTicks
     launchIndices           = @($launchIndices | Sort-Object)
     sources                 = @($samples | ForEach-Object { $_.Log })
+    observations            = $rawObservations
 }
 $json = $result | ConvertTo-Json -Depth 5
 if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
