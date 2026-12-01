@@ -45,17 +45,26 @@ foreach ($source in $sources) {
             throw "Malformed process-cold observation in $($source.Path): $($line)"
         }
         $launchIndex = [int]$Matches[3]
-        if ($seen.ContainsKey($launchIndex)) {
-            continue
-        }
-        $seen[$launchIndex] = $true
-        $samples += [pscustomobject]@{
+        $observation = [pscustomobject]@{
             Ticks       = [long]$Matches[1]
             Frequency   = [long]$Matches[2]
             LaunchIndex = $launchIndex
             LaunchCount = [int]$Matches[4]
             Log         = $source.Path
         }
+        if ($seen.ContainsKey($launchIndex)) {
+            $prior = $seen[$launchIndex]
+            if (
+                $prior.Ticks -ne $observation.Ticks -or
+                $prior.Frequency -ne $observation.Frequency -or
+                $prior.LaunchCount -ne $observation.LaunchCount
+            ) {
+                throw "Conflicting process-cold observations for launchIndex $launchIndex."
+            }
+            continue
+        }
+        $seen[$launchIndex] = $observation
+        $samples += $observation
     }
 }
 

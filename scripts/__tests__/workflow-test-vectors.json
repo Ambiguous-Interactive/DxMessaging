@@ -1,7 +1,7 @@
 {
   "UNITY_LOCK_WINDOWS": [
     ["unity-tests.yml", "unity-tests", "Run Unity Test Runner", true],
-    ["unity-tests.yml", "process-cold", "Run process-cold distribution", false, 240],
+    ["unity-tests.yml", "process-cold", "Run process-cold distribution", false, 360],
     ["unity-benchmarks.yml", "benchmarks", "Run Unity Test Runner", true],
     ["release.yml", "unity-checks", "Run Unity Test Runner", true],
     ["perf-numbers.yml", "perf-benchmarks", "Run Unity Test Runner", true],

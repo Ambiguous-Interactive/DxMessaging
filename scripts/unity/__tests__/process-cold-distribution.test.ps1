@@ -49,6 +49,13 @@ try {
     Assert-True ($line.Count -eq 1) 'expected one XML distribution line'
     Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 frequency=1000000') "unexpected XML distribution: $($line[0])"
 
+    $conflict = New-Case 'conflict'
+    Set-Content -LiteralPath (Join-Path $conflict 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=100 frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8
+    Set-Content -LiteralPath (Join-Path $conflict 'results.xml') -Value '<output>DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=999 frequency=1000000 launchIndex=1 launchCount=1</output>' -Encoding utf8
+    $failed = $false
+    try { & $script -ArtifactsPath $conflict | Out-Null } catch { $failed = $true }
+    Assert-True $failed 'conflicting duplicate observations must fail'
+
     $malformed = New-Case 'malformed'
     Set-Content -LiteralPath (Join-Path $malformed 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=abc frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8
     $failed = $false

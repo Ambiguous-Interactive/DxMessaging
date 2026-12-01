@@ -37,6 +37,7 @@ REGISTERED_UNITY_AUTOMATION = {
 LICENSED_LOCK_WINDOWS = (
     (Path(".github/workflows/runner-bootstrap.yml"), "shipping-editor-verification"),
     (Path(".github/workflows/unity-tests.yml"), "unity-tests"),
+    (Path(".github/workflows/unity-tests.yml"), "process-cold"),
     (Path(".github/workflows/unity-benchmarks.yml"), "benchmarks"),
     (Path(".github/workflows/perf-numbers.yml"), "perf-benchmarks"),
     (Path(".github/workflows/release.yml"), "unity-checks"),
@@ -799,6 +800,7 @@ def validate_editor_gate_bindings(job: str, label: str) -> None:
         if (
             "./scripts/unity/run-ci-tests.ps1" in body
             or "run-shipping-fidelity-matrix.ps1" in body
+            or "run-process-cold-distribution.ps1" in body
             or "export-unitypackage.ps1" in body
         ):
             consumers += 1
