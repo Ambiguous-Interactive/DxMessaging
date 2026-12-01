@@ -14,7 +14,6 @@ $ErrorActionPreference = 'Stop'
     -UnityVersion $UnityVersion `
     -UnityInstallRoot $UnityInstallRoot `
     -TestMode standalone `
-    -TestCategory ProcessCold `
     -StandalonePlayerRunCount 3 `
     -AssemblyNames $AssemblyNames `
     -ArtifactsPath $ArtifactsPath `

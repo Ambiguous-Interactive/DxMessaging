@@ -70,6 +70,11 @@ for (const row of [
     assert.deepEqual(selection.excludedTransportControls, row.excluded ? [transport] : []);
   });
 }
+test("process-cold test assembly is opt-in", () => {
+  const processCold = prefix + "ProcessCold";
+  assert.ok(!defaultIncludeAssemblies(root, { target: "standalone" }).includes(processCold));
+  assert.ok(defaultIncludeAssemblies(root, { target: "standalone", includeProcessCold: true }).includes(processCold));
+});
 for (const target of ["playmode", "standalone"]) {
   test("explicit transport refuses " + target, () => {
     assert.throws(() => defaultIncludeAssemblies(root, { target, includeTransportControls: true }), /Transport controls require the EditMode target/);

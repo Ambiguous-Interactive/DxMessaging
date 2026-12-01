@@ -1,4 +1,4 @@
-namespace DxMessaging.Tests.Runtime.OpenLoop
+namespace DxMessaging.Tests.ProcessCold
 {
     using System;
     using System.Collections.Generic;

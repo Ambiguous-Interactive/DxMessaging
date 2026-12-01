@@ -513,7 +513,7 @@ jobs:
             ./scripts/unity/run-process-cold-distribution.ps1 `
               -UnityVersion '${{ matrix.unity-version }}' `
               -UnityInstallRoot (Join-Path $env:RUNNER_TOOL_CACHE 'u6-v3') `
-              -AssemblyNames $env:DXM_TEST_ASSEMBLIES `
+              -AssemblyNames 'WallstopStudios.DxMessaging.Tests.ProcessCold' `
               -ArtifactsPath '.artifacts/unity/${{ matrix.unity-version }}-standalone/process-cold' `
               -ProjectPath $processColdProjectPath `
               -CachePath $cachePath
