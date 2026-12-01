@@ -8,10 +8,12 @@ param(
     [Parameter(Mandatory = $true)][string]$CachePath,
     [string]$AssemblyNames = '',
     [string]$LicenseReturnOwner = 'Central',
+    [string]$SourceRevision = '',
     [ValidateRange(1, 5)][int]$IndependentBuildCount = 3
 )
 
 $ErrorActionPreference = 'Stop'
+$resolvedSourceRevision = if ([string]::IsNullOrWhiteSpace($SourceRevision)) { $env:GITHUB_SHA } else { $SourceRevision }
 for ($buildIndex = 1; $buildIndex -le $IndependentBuildCount; ++$buildIndex) {
     $suffix = '{0:D2}' -f $buildIndex
     $buildArtifacts = Join-Path $ArtifactsPath "build-$suffix"
@@ -41,7 +43,7 @@ try {
     & (Join-Path $PSScriptRoot 'aggregate-process-cold.ps1') `
         -ArtifactsPath $ArtifactsPath `
         -OutputPath (Join-Path $ArtifactsPath 'distribution.json') `
-        -SourceRevision $env:GITHUB_SHA `
+        -SourceRevision $resolvedSourceRevision `
         -UnityVersion $UnityVersion `
         -MinimumCalibratedSamples 5
 } catch {
