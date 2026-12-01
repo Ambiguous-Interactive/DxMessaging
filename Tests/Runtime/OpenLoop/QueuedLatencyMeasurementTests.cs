@@ -187,8 +187,16 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     if (nextFrame <= now)
                     {
                         int drained = 0;
-                        while (drained < DrainBudget && queue.TryDequeue(out QueuedMessage message))
+                        while (drained < DrainBudget && queue.TryPeek(out QueuedMessage peeked))
                         {
+                            while (Volatile.Read(ref ready[peeked.Id]) == 0)
+                            {
+                                Thread.SpinWait(32);
+                            }
+                            if (!queue.TryDequeue(out QueuedMessage message))
+                            {
+                                continue;
+                            }
                             Interlocked.Decrement(ref queuedCount);
                             long dequeue = Stopwatch.GetTimestamp();
                             bus.UntargetedBroadcast(ref message);
