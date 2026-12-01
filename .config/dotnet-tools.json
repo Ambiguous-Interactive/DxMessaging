@@ -4,9 +4,7 @@
   "tools": {
     "CSharpier": {
       "version": "1.4.2",
-      "commands": [
-        "csharpier"
-      ]
+      "commands": ["csharpier"]
     }
   }
 }
