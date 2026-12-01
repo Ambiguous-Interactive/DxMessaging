@@ -148,7 +148,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         private static bool HasPrefix(string line)
         {
             return line == Prefix
-                || (!string.IsNullOrEmpty(line) && line.Length > Prefix.Length && line.StartsWith(Prefix, StringComparison.Ordinal) && line[Prefix.Length] == ' ');
+                || (!string.IsNullOrEmpty(line) && Prefix.Length < line.Length && line.StartsWith(Prefix, StringComparison.Ordinal) && line[Prefix.Length] == ' ');
         }
 
         private static long Median(long[] sorted)
