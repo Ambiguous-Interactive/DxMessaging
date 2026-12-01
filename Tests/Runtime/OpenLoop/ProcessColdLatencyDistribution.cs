@@ -24,10 +24,11 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
     /// <summary>Aggregated independent-launch process-cold observations.</summary>
     internal sealed class ProcessColdLatencySummary
     {
-        internal ProcessColdLatencySummary(int count, int launchCount, long medianTicks, long p95Ticks, IReadOnlyList<int> launchIndices)
+        internal ProcessColdLatencySummary(int count, int launchCount, long frequency, long medianTicks, long p95Ticks, IReadOnlyList<int> launchIndices)
         {
             Count = count;
             LaunchCount = launchCount;
+            Frequency = frequency;
             MedianTicks = medianTicks;
             P95Ticks = p95Ticks;
             LaunchIndices = launchIndices;
@@ -35,6 +36,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
 
         internal int Count { get; }
         internal int LaunchCount { get; }
+        internal long Frequency { get; }
         internal long MedianTicks { get; }
         internal long P95Ticks { get; }
         internal IReadOnlyList<int> LaunchIndices { get; }
@@ -115,6 +117,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             }
 
             int launchCount = samples[0].LaunchCount;
+            long frequency = samples[0].Frequency;
             HashSet<int> indices = new();
             long[] ticks = new long[samples.Count];
             for (int index = 0; index < samples.Count; ++index)
@@ -123,6 +126,10 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 if (sample.LaunchCount != launchCount)
                 {
                     throw new InvalidOperationException("Process-cold observations disagree on launchCount.");
+                }
+                if (sample.Frequency != frequency)
+                {
+                    throw new InvalidOperationException("Process-cold observations disagree on clock frequency.");
                 }
                 if (!indices.Add(sample.LaunchIndex))
                 {
@@ -135,7 +142,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             int[] orderedIndices = new int[indices.Count];
             indices.CopyTo(orderedIndices);
             Array.Sort(orderedIndices);
-            return new ProcessColdLatencySummary(ticks.Length, launchCount, Median(ticks), Quantile(ticks, 95), orderedIndices);
+            return new ProcessColdLatencySummary(ticks.Length, launchCount, frequency, Median(ticks), Quantile(ticks, 95), orderedIndices);
         }
 
         private static long Median(long[] sorted)
