@@ -3780,8 +3780,8 @@ def validate_unity_aggregate_steps(gate: str) -> None:
     require(gate.count("\n      - name:") == 1, "aggregate must be one closed result-shape gate")
     validation = step_block(gate, "Verify Unity CI result shape")
     require(
-        "    needs:\n      - runner-preflight\n      - unity-tests\n" in gate,
-        "aggregate must consume both the preflight and the licensed matrix results",
+        "    needs:\n      - runner-preflight\n      - unity-tests\n      - process-cold\n" in gate,
+        "aggregate must consume the preflight, licensed matrix and process-cold results",
     )
     require(
         re.search(r"^        shell: bash\s*$", validation, re.MULTILINE) is not None,
@@ -3801,10 +3801,12 @@ def validate_unity_aggregate_steps(gate: str) -> None:
         'if [ "${FORK_PR}" = "true" ] || [ "${DEPENDABOT_PR}" = "true" ]; then' in script
         and 'test "${RUNNER_PREFLIGHT_RESULT}" = skipped' in script
         and 'test "${UNITY_TESTS_RESULT}" = skipped' in script
+        and 'test "${PROCESS_COLD_RESULT}" = skipped' in script
         and 'test "${RUNNER_PREFLIGHT_RESULT}" = success' in script
-        and 'test "${UNITY_TESTS_RESULT}" = success' in script,
+        and 'test "${UNITY_TESTS_RESULT}" = success' in script
+        and 'test "${PROCESS_COLD_RESULT}" = success' in script,
         "aggregate must keep the closed trusted-skip shape: untrusted pull "
-        "requests skip both jobs, everything else must have succeeded",
+        "requests skip all jobs, everything else must have succeeded",
     )
     permissions = re.search(r"^    permissions:\n((?:      [^\n]+\n)+)", gate, re.MULTILINE)
     require(permissions is not None and
@@ -4763,6 +4765,7 @@ steps:
     expected_bindings = {
         "RUNNER_PREFLIGHT_RESULT": "${{ needs.runner-preflight.result }}",
         "UNITY_TESTS_RESULT": "${{ needs.unity-tests.result }}",
+        "PROCESS_COLD_RESULT": "${{ needs.process-cold.result }}",
         "FORK_PR": (
             "${{ github.event_name == 'pull_request' && "
             "github.event.pull_request.head.repo.full_name != github.repository }}"
@@ -4784,30 +4787,37 @@ steps:
 if [ "${FORK_PR}" = "true" ] || [ "${DEPENDABOT_PR}" = "true" ]; then
   test "${RUNNER_PREFLIGHT_RESULT}" = skipped
   test "${UNITY_TESTS_RESULT}" = skipped
+  test "${PROCESS_COLD_RESULT}" = skipped
 else
   test "${RUNNER_PREFLIGHT_RESULT}" = success
   test "${UNITY_TESTS_RESULT}" = success
+  test "${PROCESS_COLD_RESULT}" = success
 fi"""
     require(script == expected_script, "aggregate result-shape script drifted")
-    # name, preflight, unity, FORK_PR, DEPENDABOT_PR, exit code
+    # name, preflight, unity, process-cold, FORK_PR, DEPENDABOT_PR, exit code
     cases = (
-        ("same-repository PR", "success", "success", "false", "false", 0),
-        ("fork PR", "skipped", "skipped", "true", "false", 0),
-        ("Dependabot PR", "skipped", "skipped", "false", "true", 0),
-        ("same-repository PR skipped Unity", "success", "skipped", "false", "false", 1),
-        ("fork unexpectedly ran Unity", "skipped", "success", "true", "false", 1),
-        ("Dependabot unexpectedly ran Unity", "skipped", "success", "false", "true", 1),
-        ("Dependabot unexpectedly ran preflight", "success", "skipped", "false", "true", 1),
-        ("fork preflight red", "failure", "skipped", "true", "false", 1),
-        ("trusted preflight red", "failure", "success", "false", "false", 1),
+        ("same-repository PR", "success", "success", "success", "false", "false", 0),
+        ("fork PR", "skipped", "skipped", "skipped", "true", "false", 0),
+        ("Dependabot PR", "skipped", "skipped", "skipped", "false", "true", 0),
+        ("same-repository PR skipped Unity", "success", "skipped", "success", "false", "false", 1),
+        ("same-repository PR skipped process-cold", "success", "success", "skipped", "false", "false", 1),
+        ("fork unexpectedly ran Unity", "skipped", "success", "skipped", "true", "false", 1),
+        ("fork unexpectedly ran process-cold", "skipped", "skipped", "success", "true", "false", 1),
+        ("Dependabot unexpectedly ran Unity", "skipped", "success", "skipped", "false", "true", 1),
+        ("Dependabot unexpectedly ran process-cold", "skipped", "skipped", "success", "false", "true", 1),
+        ("Dependabot unexpectedly ran preflight", "success", "skipped", "skipped", "false", "true", 1),
+        ("fork preflight red", "failure", "skipped", "skipped", "true", "false", 1),
+        ("trusted preflight red", "failure", "success", "success", "false", "false", 1),
+        ("trusted process-cold red", "success", "success", "failure", "false", "false", 1),
     )
     if os.name != "nt":
-        for name, preflight, unity, fork, dependabot, expected in cases:
+        for name, preflight, unity, process_cold, fork, dependabot, expected in cases:
             environment = os.environ.copy()
             environment.update(
                 {
                     "RUNNER_PREFLIGHT_RESULT": preflight,
                     "UNITY_TESTS_RESULT": unity,
+                    "PROCESS_COLD_RESULT": process_cold,
                     "FORK_PR": fork,
                     "DEPENDABOT_PR": dependabot,
                 }
