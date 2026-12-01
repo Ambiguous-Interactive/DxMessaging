@@ -63,7 +63,7 @@
       The shipped analyzer and generator projects adopt the curated pack. The test project
       keeps its deliberately descriptive assertion formatting and does not load it.
     -->
-    <PackageReference Include="Meziantou.Analyzer" Version="3.0.342">
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.343">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
