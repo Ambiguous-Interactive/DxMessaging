@@ -1,13 +1,15 @@
 """Exercise the Pipeline patch runner with a disposable vendor fixture."""
 
 import hashlib
+import importlib.util
+import io
 import json
 import shutil
-import subprocess
-import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "mcp" / "verify_pipeline_patch.py"
@@ -31,26 +33,28 @@ def digest_file(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def load_runner():
+    spec = importlib.util.spec_from_file_location("verify_pipeline_patch", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 @unittest.skipUnless(GIT, "git is not available")
 class PipelinePatchRunnerTests(unittest.TestCase):
-    def run_runner(self, source, patch, output, **overrides):
-        command = [
-            sys.executable,
-            str(SCRIPT),
-            "--source",
-            str(source),
-            "--patch",
-            str(patch),
-            "--output",
-            str(output),
-            "--expected-source-sha256",
-            overrides.get("source_hash", digest(SOURCE)),
-            "--expected-patched-sha256",
-            overrides.get("patched_hash", digest(PATCHED)),
-            "--expected-patch-sha256",
-            overrides.get("patch_hash", digest(PATCH)),
-        ]
-        return subprocess.run(command, capture_output=True, text=True, check=False)
+    def setUp(self):
+        self.runner = load_runner()
+
+    def call(self, source, patch, output):
+        with mock.patch.multiple(
+            self.runner,
+            DEFAULT_SOURCE_SHA256=digest(SOURCE),
+            DEFAULT_PATCHED_SHA256=digest(PATCHED),
+            DEFAULT_PATCH_SHA256=digest(PATCH),
+        ):
+            return self.runner.main(
+                ["--source", str(source), "--patch", str(patch), "--output", str(output)]
+            )
 
     def fixture(self, directory):
         source = directory / "BasePipelineServer.cs"
@@ -63,8 +67,8 @@ class PipelinePatchRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="dxm-pipeline-patch-") as temp:
             directory = Path(temp)
             source, patch, output = self.fixture(directory)
-            result = self.run_runner(source, patch, output)
-            self.assertEqual(result.returncode, 0, result.stderr)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(self.call(source, patch, output), 0)
             candidate = output / "Runtime/Common/BasePipelineServer.cs"
             self.assertEqual(candidate.read_text(encoding="utf-8"), PATCHED)
             receipt = json.loads((output / "pipeline-patch-receipt.json").read_text(encoding="utf-8"))
@@ -76,18 +80,25 @@ class PipelinePatchRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="dxm-pipeline-patch-") as temp:
             directory = Path(temp)
             source, patch, output = self.fixture(directory)
-            result = self.run_runner(source, patch, output, source_hash="0" * 64)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("source hash mismatch", result.stderr)
+            with mock.patch.object(self.runner, "DEFAULT_SOURCE_SHA256", "0" * 64):
+                with self.assertRaises(SystemExit) as raised:
+                    self.runner.main(["--source", str(source), "--patch", str(patch), "--output", str(output)])
+            self.assertIn("source hash mismatch", str(raised.exception))
 
     def test_already_patched_source_is_rejected(self):
         with tempfile.TemporaryDirectory(prefix="dxm-pipeline-patch-") as temp:
             directory = Path(temp)
             source, patch, output = self.fixture(directory)
             source.write_text(PATCHED, encoding="utf-8", newline="\n")
-            result = self.run_runner(source, patch, output, source_hash=digest(PATCHED), patched_hash=digest(PATCHED))
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("already matches the patched candidate", result.stderr)
+            with mock.patch.multiple(
+                self.runner,
+                DEFAULT_SOURCE_SHA256=digest(PATCHED),
+                DEFAULT_PATCHED_SHA256=digest(PATCHED),
+                DEFAULT_PATCH_SHA256=digest(PATCH),
+            ):
+                with self.assertRaises(SystemExit) as raised:
+                    self.runner.main(["--source", str(source), "--patch", str(patch), "--output", str(output)])
+            self.assertIn("already matches the patched candidate", str(raised.exception))
 
     def test_non_empty_output_is_rejected(self):
         with tempfile.TemporaryDirectory(prefix="dxm-pipeline-patch-") as temp:
@@ -95,21 +106,30 @@ class PipelinePatchRunnerTests(unittest.TestCase):
             source, patch, output = self.fixture(directory)
             output.mkdir()
             (output / "owned.txt").write_text("existing", encoding="utf-8")
-            result = self.run_runner(source, patch, output)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("must be empty or absent", result.stderr)
+            with self.assertRaises(SystemExit) as raised:
+                self.call(source, patch, output)
+            self.assertIn("must be empty or absent", str(raised.exception))
+
+    def test_file_output_is_rejected(self):
+        with tempfile.TemporaryDirectory(prefix="dxm-pipeline-patch-") as temp:
+            directory = Path(temp)
+            source, patch, output = self.fixture(directory)
+            output.write_text("not a directory", encoding="utf-8")
+            with self.assertRaises(SystemExit) as raised:
+                self.call(source, patch, output)
+            self.assertIn("not a directory", str(raised.exception))
 
     def test_missing_source_and_patch_are_rejected(self):
         with tempfile.TemporaryDirectory(prefix="dxm-pipeline-patch-") as temp:
             directory = Path(temp)
             source, patch, output = self.fixture(directory)
             missing = directory / "missing"
-            result = self.run_runner(missing, patch, output)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Vendor source is missing", result.stderr)
-            result = self.run_runner(source, missing, output)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Retained patch is missing", result.stderr)
+            with self.assertRaises(SystemExit) as raised:
+                self.call(missing, patch, output)
+            self.assertIn("Vendor source is missing", str(raised.exception))
+            with self.assertRaises(SystemExit) as raised:
+                self.call(source, missing, output)
+            self.assertIn("Retained patch is missing", str(raised.exception))
 
     def test_non_matching_patch_is_rejected_by_git_apply(self):
         with tempfile.TemporaryDirectory(prefix="dxm-pipeline-patch-") as temp:
@@ -125,9 +145,15 @@ class PipelinePatchRunnerTests(unittest.TestCase):
                 encoding="utf-8",
                 newline="\n",
             )
-            result = self.run_runner(source, patch, output, patch_hash=digest_file(patch))
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("preflight failed", result.stderr)
+            with mock.patch.multiple(
+                self.runner,
+                DEFAULT_SOURCE_SHA256=digest(SOURCE),
+                DEFAULT_PATCHED_SHA256=digest(PATCHED),
+                DEFAULT_PATCH_SHA256=digest_file(patch),
+            ):
+                with self.assertRaises(SystemExit) as raised:
+                    self.runner.main(["--source", str(source), "--patch", str(patch), "--output", str(output)])
+            self.assertIn("preflight failed", str(raised.exception))
 
 
 if __name__ == "__main__":

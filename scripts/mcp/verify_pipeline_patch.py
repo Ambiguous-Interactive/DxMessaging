@@ -61,20 +61,17 @@ def run_git_apply(root: Path, patch: Path, check_only: bool) -> None:
         fail(f"Pipeline patch {action} failed: {detail or 'git apply returned ' + str(result.returncode)}")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path, help="Admitted vendor BasePipelineServer.cs")
     parser.add_argument("--patch", required=True, type=Path, help="Retained lifecycle patch")
     parser.add_argument("--output", required=True, type=Path, help="Empty directory for the verified candidate copy")
-    parser.add_argument("--expected-source-sha256", default=DEFAULT_SOURCE_SHA256)
-    parser.add_argument("--expected-patched-sha256", default=DEFAULT_PATCHED_SHA256)
-    parser.add_argument("--expected-patch-sha256", default=DEFAULT_PATCH_SHA256)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     try:
-        expected_source = require_hash("expected source", args.expected_source_sha256)
-        expected_patched = require_hash("expected patched", args.expected_patched_sha256)
-        expected_patch = require_hash("expected patch", args.expected_patch_sha256)
+        expected_source = require_hash("expected source", DEFAULT_SOURCE_SHA256)
+        expected_patched = require_hash("expected patched", DEFAULT_PATCHED_SHA256)
+        expected_patch = require_hash("expected patch", DEFAULT_PATCH_SHA256)
     except ValueError as error:
         fail(str(error))
 
@@ -85,6 +82,8 @@ def main() -> int:
         fail(f"Vendor source is missing: {source}")
     if not patch.is_file():
         fail(f"Retained patch is missing: {patch}")
+    if output.exists() and not output.is_dir():
+        fail(f"Output path is not a directory: {output}")
     if output.exists() and any(output.iterdir()):
         fail(f"Output directory must be empty or absent: {output}")
 
