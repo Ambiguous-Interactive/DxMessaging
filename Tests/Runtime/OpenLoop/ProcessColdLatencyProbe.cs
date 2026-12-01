@@ -18,10 +18,16 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         private static bool _captured;
         private static long _firstDispatchTicks = -1;
         private static long _frequency;
+        private static int _launchIndex = 1;
+        private static int _launchCount = 1;
         private static string _error;
 
-        internal static void Capture()
+        internal static void Capture(int launchIndex = 1, int launchCount = 1)
         {
+            if (launchIndex < 1 || launchCount < 1 || launchCount < launchIndex)
+            {
+                throw new ArgumentOutOfRangeException(nameof(launchIndex), "Launch identity must satisfy 1 <= index <= count.");
+            }
             lock (Gate)
             {
                 if (_captured)
@@ -29,6 +35,8 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     return;
                 }
                 _captured = true;
+                _launchIndex = launchIndex;
+                _launchCount = launchCount;
                 try
                 {
                     using IDisposable registry = IsolateIdleSweepRegistry();
@@ -64,12 +72,14 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             }
         }
 
-        internal static bool TryGet(out long firstDispatchTicks, out long frequency, out string error)
+        internal static bool TryGet(out long firstDispatchTicks, out long frequency, out int launchIndex, out int launchCount, out string error)
         {
             lock (Gate)
             {
                 firstDispatchTicks = _firstDispatchTicks;
                 frequency = _frequency;
+                launchIndex = _launchIndex;
+                launchCount = _launchCount;
                 error = _error;
                 return _captured;
             }
@@ -82,6 +92,8 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 _captured = false;
                 _firstDispatchTicks = -1;
                 _frequency = 0;
+                _launchIndex = 1;
+                _launchCount = 1;
                 _error = null;
             }
         }

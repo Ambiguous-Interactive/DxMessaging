@@ -5964,7 +5964,9 @@ function Invoke-StandaloneTestPlayer {
         '-batchmode',
         '-nographics',
         '-logFile', '-',
-        '-dxmTestResults', $ResultsPath
+        '-dxmTestResults', $ResultsPath,
+        '-dxmPlayerRunIndex', $RunIndex.ToString([System.Globalization.CultureInfo]::InvariantCulture),
+        '-dxmPlayerRunCount', $RunCount.ToString([System.Globalization.CultureInfo]::InvariantCulture)
     )
     if (-not [string]::IsNullOrWhiteSpace($RuntimeProfilePath)) {
         $playerArgs += @('-dxmRuntimeProfile', $RuntimeProfilePath)
