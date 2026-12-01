@@ -2,7 +2,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$ArtifactsPath,
-    [string]$OutputPath = ''
+    [string]$OutputPath = '',
+    [string]$SourceRevision = '',
+    [string]$UnityVersion = '',
+    [ValidateRange(1, 100)][int]$MinimumCalibratedSamples = 5
 )
 
 $ErrorActionPreference = 'Stop'
@@ -113,14 +116,48 @@ if ($rank -lt 0) { $rank = 0 }
 if ($rank -ge $sorted.Count) { $rank = $sorted.Count - 1 }
 $p95 = $sorted[$rank].Ticks
 
+$calibrated = $sorted.Count -ge $MinimumCalibratedSamples
+$p99 = $null
+$meanTicks = $null
+$meanIntervalLowTicks = $null
+$meanIntervalHighTicks = $null
+if ($calibrated) {
+    $rank99 = [int][Math]::Floor((99 * $sorted.Count + 99) / 100) - 1
+    if ($rank99 -lt 0) { $rank99 = 0 }
+    if ($rank99 -ge $sorted.Count) { $rank99 = $sorted.Count - 1 }
+    $p99 = $sorted[$rank99].Ticks
+    $sum = 0.0
+    foreach ($sample in $sorted) { $sum += [double]$sample.Ticks }
+    $mean = $sum / $sorted.Count
+    $sumSquares = 0.0
+    foreach ($sample in $sorted) {
+        $delta = [double]$sample.Ticks - $mean
+        $sumSquares += $delta * $delta
+    }
+    $variance = if ($sorted.Count -gt 1) { $sumSquares / ($sorted.Count - 1) } else { 0.0 }
+    $standardError = [Math]::Sqrt($variance / $sorted.Count)
+    $meanTicks = [long][Math]::Round($mean)
+    $meanIntervalLowTicks = [long][Math]::Round($mean - 1.96 * $standardError)
+    $meanIntervalHighTicks = [long][Math]::Round($mean + 1.96 * $standardError)
+}
+
 $result = [ordered]@{
-    count       = $sorted.Count
-    launchCount = $launchCounts[0]
-    frequency   = $frequencies[0]
-    medianTicks = $median
-    p95Ticks    = $p95
-    launchIndices = @($launchIndices | Sort-Object)
-    sources     = @($samples | ForEach-Object { $_.Log })
+    schemaVersion           = 2
+    sourceRevision          = $SourceRevision
+    unityVersion            = $UnityVersion
+    sampleCount             = $sorted.Count
+    buildCount              = $launchCounts[0]
+    minimumCalibratedSamples = $MinimumCalibratedSamples
+    calibrationStatus       = if ($calibrated) { 'eligible' } else { 'insufficient-samples' }
+    frequency               = $frequencies[0]
+    medianTicks             = $median
+    p95Ticks                = $p95
+    p99Ticks                = $p99
+    meanTicks               = $meanTicks
+    meanIntervalLowTicks    = $meanIntervalLowTicks
+    meanIntervalHighTicks   = $meanIntervalHighTicks
+    launchIndices           = @($launchIndices | Sort-Object)
+    sources                 = @($samples | ForEach-Object { $_.Log })
 }
 $json = $result | ConvertTo-Json -Depth 5
 if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
@@ -131,4 +168,6 @@ if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
     Set-Content -LiteralPath $OutputPath -Value $json -Encoding utf8
 }
 Write-Output $json
-Write-Output "DXM_PROCESS_COLD_DISTRIBUTION_V1 count=$($result.count) launchCount=$($result.launchCount) medianTicks=$($result.medianTicks) p95Ticks=$($result.p95Ticks) frequency=$($result.frequency)"
+$p99Text = if ($null -eq $result.p99Ticks) { 'N/A' } else { $result.p99Ticks }
+$intervalText = if ($null -eq $result.meanIntervalLowTicks) { 'N/A' } else { "[$($result.meanIntervalLowTicks),$($result.meanIntervalHighTicks)]" }
+Write-Output "DXM_PROCESS_COLD_DISTRIBUTION_V1 count=$($result.sampleCount) launchCount=$($result.buildCount) medianTicks=$($result.medianTicks) p95Ticks=$($result.p95Ticks) p99Ticks=$p99Text meanIntervalTicks=$intervalText calibration=$($result.calibrationStatus) source=$($result.sourceRevision) unity=$($result.unityVersion) frequency=$($result.frequency)"

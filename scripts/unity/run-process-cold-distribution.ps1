@@ -40,7 +40,10 @@ for ($buildIndex = 1; $buildIndex -le $IndependentBuildCount; ++$buildIndex) {
 try {
     & (Join-Path $PSScriptRoot 'aggregate-process-cold.ps1') `
         -ArtifactsPath $ArtifactsPath `
-        -OutputPath (Join-Path $ArtifactsPath 'distribution.json')
+        -OutputPath (Join-Path $ArtifactsPath 'distribution.json') `
+        -SourceRevision $env:GITHUB_SHA `
+        -UnityVersion $UnityVersion `
+        -MinimumCalibratedSamples 5
 } catch {
     Write-Host "::error::Process-cold aggregation failed: $($_.Exception.Message)"
     throw

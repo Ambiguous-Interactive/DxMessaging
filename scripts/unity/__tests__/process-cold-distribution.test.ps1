@@ -33,7 +33,7 @@ try {
     $output = & $script -ArtifactsPath $valid -OutputPath (Join-Path $valid 'distribution.json')
     $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
     Assert-True ($line.Count -eq 1) 'expected one distribution line'
-    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 frequency=1000000') "unexpected distribution: $($line[0])"
+    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 p99Ticks=N/A meanIntervalTicks=N/A calibration=insufficient-samples') "unexpected distribution: $($line[0])"
     Assert-True (Test-Path -LiteralPath (Join-Path $valid 'distribution.json')) 'expected a distribution JSON file'
 
     $xml = New-Case 'xml'
@@ -47,7 +47,20 @@ try {
     $output = & $script -ArtifactsPath $xml
     $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
     Assert-True ($line.Count -eq 1) 'expected one XML distribution line'
-    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 frequency=1000000') "unexpected XML distribution: $($line[0])"
+    Assert-True ($line[0] -match 'count=3 launchCount=3 medianTicks=200 p95Ticks=300 p99Ticks=N/A meanIntervalTicks=N/A calibration=insufficient-samples') "unexpected XML distribution: $($line[0])"
+
+    $five = New-Case 'five'
+    $fiveXml = '<test-run>'
+    foreach ($index in 1..5) {
+        $ticks = $index * 100
+        $fiveXml += "<output><![CDATA[DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=$ticks frequency=1000000 launchIndex=$index launchCount=5]]></output>"
+    }
+    $fiveXml += '</test-run>'
+    Set-Content -LiteralPath (Join-Path $five 'results.xml') -Value $fiveXml -Encoding utf8
+    $output = & $script -ArtifactsPath $five
+    $line = @($output | Where-Object { $_ -like 'DXM_PROCESS_COLD_DISTRIBUTION_V1*' })
+    Assert-True ($line.Count -eq 1) 'expected one five-sample distribution line'
+    Assert-True ($line[0] -match 'count=5 launchCount=5 .*p99Ticks=500 .*calibration=eligible') "unexpected five-sample distribution: $($line[0])"
 
     $conflict = New-Case 'conflict'
     Set-Content -LiteralPath (Join-Path $conflict 'player.log') -Value 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=100 frequency=1000000 launchIndex=1 launchCount=1' -Encoding utf8
