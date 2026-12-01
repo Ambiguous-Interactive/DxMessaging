@@ -36,11 +36,12 @@ SAMPLE_WARNING = (
     "Assets/DxmCiSamples/Mini Combat/Messages.cs(3,2): "
     "warning CS0618: package-owned sample warning"
 )
-IMPORTER_WARNING = (
-    'Serialized file "Packages/com.wallstop-studios.dxmessaging/docs/images/foo.png.meta" '
-    "contains a TextureImporter object at version 1, below the supported minimum (10). "
-    "Open and re-save the file to upgrade."
-)
+def importer_warning(quote):
+    return (
+        f"Serialized file {quote}Packages/com.wallstop-studios.dxmessaging/docs/images/foo.png.meta{quote} "
+        "contains a TextureImporter object at version 1, below the supported minimum (10). "
+        "Open and re-save the file to upgrade."
+    )
 
 
 @unittest.skipUnless(PWSH, "PowerShell is not available")
@@ -73,9 +74,11 @@ class PackageOwnedUnityWarningTests(unittest.TestCase):
         self.assertIn("package-owned sample warning", output)
 
     def test_importer_version_warning_fails(self):
-        code, output = self.run_scan(IMPORTER_WARNING)
-        self.assertNotEqual(code, 0, output)
-        self.assertIn("below the supported minimum", output)
+        for quote in ('"', "'"):
+            with self.subTest(quote=quote):
+                code, output = self.run_scan(importer_warning(quote))
+                self.assertNotEqual(code, 0, output)
+                self.assertIn("below the supported minimum", output)
 
     def test_warning_scan_is_scoped_to_the_introducing_editor(self):
         code, output = self.run_scan(PACKAGE_WARNING, unity_version="6000.5.2f1")

@@ -4106,7 +4106,7 @@ function Assert-NoPackageOwnedUnityWarnings {
     $patterns = @(
         'Packages[\\/]com\.wallstop-studios\.dxmessaging[^\r\n]*:\s*(?:warning|error)\s',
         'Assets[\\/]DxmCiSamples[^\r\n]*:\s*(?:warning|error)\s',
-        'Serialized file "Packages[\\/]com\.wallstop-studios\.dxmessaging[^\r\n]*below the supported minimum'
+        'Serialized file ["'']Packages[\\/]com\.wallstop-studios\.dxmessaging[^\r\n]*below the supported minimum'
     )
     $lines = @(
         Select-String -LiteralPath $LogPath -Pattern $patterns -AllMatches -ErrorAction Stop |
