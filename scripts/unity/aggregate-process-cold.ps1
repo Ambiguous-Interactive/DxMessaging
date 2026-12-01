@@ -34,7 +34,11 @@ foreach ($source in $sources) {
         $text = Get-Content -LiteralPath $source.Path -Raw -ErrorAction SilentlyContinue
         if (-not [string]::IsNullOrEmpty($text)) {
             foreach ($match in [regex]::Matches($text, 'DXM_PROCESS_COLD_FIRST_DISPATCH_V1[^\r\n<]*')) {
-                $lines += $match.Value.Trim()
+                $value = $match.Value.Trim()
+                if ($value.EndsWith(']]>')) {
+                    $value = $value.Substring(0, $value.Length - 3).TrimEnd()
+                }
+                $lines += $value
             }
         }
     } else {
