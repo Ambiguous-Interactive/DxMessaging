@@ -12,7 +12,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
     /// </summary>
     internal static class ProcessColdLatencyStartupHook
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Capture()
         {
             if (Application.isEditor)
