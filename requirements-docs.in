@@ -21,7 +21,7 @@ mkdocs-material-extensions>=1.3.1
 
 # Plugins
 mkdocs-minify-plugin>=0.8.0
-mkdocs-git-revision-date-localized-plugin>=1.6.0
+mkdocs-git-revision-date-localized-plugin>=1.7.2
 
 # Code highlighting
 pygments>=2.17.0
