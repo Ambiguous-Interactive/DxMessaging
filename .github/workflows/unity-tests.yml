@@ -1146,36 +1146,34 @@ jobs:
               $relative = $_.FullName.Substring((Resolve-Path -LiteralPath $root).Path.Length).TrimStart('\', '/')
               Write-Host "::notice::process-cold artifact $relative size=$($_.Length)"
             }
-          foreach ($run in @('run-01', 'run-02', 'run-03')) {
-            $log = if ($run -eq 'run-01') {
-              Join-Path $root 'player.log'
-            } else {
-              Join-Path $root "same-player-repeats/$run/repeat-$($run.Substring(4))-player.log"
+          Get-ChildItem -LiteralPath $root -Directory -Filter 'build-*' |
+            Sort-Object Name |
+            ForEach-Object {
+              $build = $_.Name
+              $log = Join-Path $_.FullName 'player.log'
+              if (Test-Path -LiteralPath $log -PathType Leaf) {
+                Get-Content -LiteralPath $log -Tail 20 |
+                  ForEach-Object { Write-Host "::error::${build}-log $_" }
+              } else {
+                Write-Host "::error::${build} player log is missing"
+              }
+              $result = Join-Path $_.FullName 'results.xml'
+              Write-Host "::notice::${build} result exists=$(Test-Path -LiteralPath $result -PathType Leaf)"
             }
-            if (Test-Path -LiteralPath $log -PathType Leaf) {
-              Get-Content -LiteralPath $log -Tail 20 |
-                ForEach-Object { Write-Host "::error::${run}-log $_" }
-            } else {
-              Write-Host "::error::${run} player log is missing"
-            }
-            $result = if ($run -eq 'run-01') {
-              Join-Path $root 'results.xml'
-            } else {
-              Join-Path $root "same-player-repeats/$run/repeat-$($run.Substring(4))-results.xml"
-            }
-            Write-Host "::notice::${run} result exists=$(Test-Path -LiteralPath $result -PathType Leaf)"
-          }
-      - name: Clean process-cold Unity project
+
+      - name: Clean process-cold Unity projects
         if: always()
         timeout-minutes: 10
         shell: pwsh
         run: |
-          $projectPath = Join-Path $env:RUNNER_WORKSPACE 'dxm-u\6000.6.0f1-process-cold-${{ github.run_id }}'
-          if (Test-Path -LiteralPath $projectPath -PathType Container) {
-            Remove-Item -LiteralPath $projectPath -Recurse -Force
-            Write-Host "::notice::Removed process-cold Unity project $projectPath"
-          } else {
-            Write-Host "::notice::Process-cold Unity project was already absent: $projectPath"
+          $projectRoot = Join-Path $env:RUNNER_WORKSPACE 'dxm-u\6000.6.0f1-process-cold-${{ github.run_id }}'
+          $projects = @(Get-ChildItem -Path "$projectRoot*" -Directory -ErrorAction SilentlyContinue)
+          if ($projects.Count -eq 0) {
+            Write-Host "::notice::Process-cold Unity projects were already absent: $projectRoot*"
+          }
+          foreach ($project in $projects) {
+            Remove-Item -LiteralPath $project.FullName -Recurse -Force
+            Write-Host "::notice::Removed process-cold Unity project $($project.FullName)"
           }
 
       - name: Redact process-cold artifacts
