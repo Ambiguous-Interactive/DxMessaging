@@ -9,7 +9,6 @@ const { walkFiles } = require("../../lib/repo-files");
 const PERF_NAME_REGEX = /(?:Benchmarks|Allocations)/;
 const COMPARISON_NAME_REGEX = /(?:Comparisons)/;
 const TRANSPORT_NAME_REGEX = /\.PipelineTransportResearch$/;
-const PROCESS_COLD_NAME_REGEX = /\.ProcessCold$/;
 const INTEGRATION_NAME_REGEX = /(?:VContainer|Zenject|Reflex)/;
 const PLAY_MODE_INTEGRATION_NAME_REGEX = /\.Integrations\.PlayMode(?:$|\.)/;
 
@@ -26,7 +25,6 @@ function classifyAsmdef(name) {
     [COMPARISON_NAME_REGEX, "comparison"],
     [PLAY_MODE_INTEGRATION_NAME_REGEX, "integration"],
     [INTEGRATION_NAME_REGEX, "integration"],
-    [PROCESS_COLD_NAME_REGEX, "processCold"],
     [TRANSPORT_NAME_REGEX, "transport"]
   ]) {
     if (typeof name === "string" && pattern.test(name)) return classification;
@@ -94,7 +92,6 @@ function enumerateTestAsmdefs(repoRoot) {
       isComparison: classification === "comparison",
       isInteg: classification === "integration",
       isTransport: classification === "transport",
-      isProcessCold: classification === "processCold",
       includePlatforms: Array.isArray(definition.includePlatforms) ? definition.includePlatforms : [],
       excludePlatforms: Array.isArray(definition.excludePlatforms) ? definition.excludePlatforms : [],
       isForeign: !isDxMessagingOwnedAssembly(name)
@@ -112,7 +109,6 @@ function resolveTestAssemblySelection(repoRoot, options) {
   const includeComparisons = opts.includeComparisons === true;
   const includeIntegrations = opts.includeIntegrations === true;
   const includeTransportControls = opts.includeTransportControls === true;
-  const includeProcessCold = opts.includeProcessCold === true;
   const target = opts.target || (opts.runtimeOnly === true ? "standalone" : "editmode");
   if (includeTransportControls && target !== "editmode") {
     throw new Error("Transport controls require the EditMode target.");
@@ -161,9 +157,6 @@ function resolveTestAssemblySelection(repoRoot, options) {
       }
       if (entry.isTransport) {
         return includeTransportControls;
-      }
-      if (entry.isProcessCold) {
-        return includeProcessCold;
       }
       return true;
     })
