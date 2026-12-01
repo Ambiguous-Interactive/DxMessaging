@@ -68,48 +68,40 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         }
 
         [Test]
-        public void BoundedQueueReportsOverflowWithoutReordering()
+        public void SimulationReportsOverflowAtBoundedCapacity()
         {
-            Queue<int> queue = new();
-            const int boundedCapacity = 4;
-            int dropped = 0;
-            for (int index = 0; index < 20; ++index)
+            QueueRun run = Run(false, 10_000_000, arrivalCount: 20, capacity: 4, drainBudget: 1);
+            int observedCount = 0;
+            for (int index = 0; index < run.Observed.Length; ++index)
             {
-                if (boundedCapacity <= queue.Count)
+                if (run.Observed[index])
                 {
-                    ++dropped;
-                }
-                else
-                {
-                    queue.Enqueue(index);
+                    ++observedCount;
                 }
             }
-            Assert.That(dropped, Is.EqualTo(16));
-            int expected = 0;
-            while (0 < queue.Count)
-            {
-                Assert.That(queue.Dequeue(), Is.EqualTo(expected++));
-            }
+            Assert.That(run.Dropped, Is.GreaterThan(0));
+            Assert.That(run.Dropped + observedCount, Is.EqualTo(20));
+            Assert.That(run.Ordered, Is.True);
         }
 
-        private static QueueRun Run(bool stall, long frequency)
+        private static QueueRun Run(bool stall, long frequency, int arrivalCount = ArrivalCount, int capacity = Capacity, int drainBudget = DrainBudget)
         {
             long spacing = frequency / 1_000;
             long frame = frequency / 500;
             long service = frequency / 10_000;
             long tail = frequency / 50;
             long firstArrival = frequency / 10;
-            long[] arrivals = new long[ArrivalCount];
-            for (int index = 0; index < ArrivalCount; ++index)
+            long[] arrivals = new long[arrivalCount];
+            for (int index = 0; index < arrivalCount; ++index)
             {
                 arrivals[index] = checked(firstArrival + index * spacing);
             }
 
-            long[] enqueued = new long[ArrivalCount];
-            long[] dequeued = new long[ArrivalCount];
-            long[] completed = new long[ArrivalCount];
-            bool[] observed = new bool[ArrivalCount];
-            int[] order = new int[ArrivalCount];
+            long[] enqueued = new long[arrivalCount];
+            long[] dequeued = new long[arrivalCount];
+            long[] completed = new long[arrivalCount];
+            bool[] observed = new bool[arrivalCount];
+            int[] order = new int[arrivalCount];
             int orderedCount = 0;
             int dropped = 0;
             int nextArrival = 0;
@@ -117,11 +109,11 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             long nextFrame = firstArrival;
             Queue<int> queue = new();
 
-            while (nextArrival < ArrivalCount || 0 < queue.Count)
+            while (nextArrival < arrivalCount || 0 < queue.Count)
             {
-                while (nextArrival < ArrivalCount && arrivals[nextArrival] <= now)
+                while (nextArrival < arrivalCount && arrivals[nextArrival] <= now)
                 {
-                    if (Capacity <= queue.Count)
+                    if (capacity <= queue.Count)
                     {
                         ++dropped;
                     }
@@ -133,7 +125,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                     ++nextArrival;
                 }
 
-                if (0 == queue.Count && nextArrival < ArrivalCount)
+                if (0 == queue.Count && nextArrival < arrivalCount)
                 {
                     now = arrivals[nextArrival];
                     continue;
@@ -142,7 +134,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 if (nextFrame <= now)
                 {
                     int drained = 0;
-                    while (0 < queue.Count && drained < DrainBudget)
+                    while (0 < queue.Count && drained < drainBudget)
                     {
                         int id = queue.Dequeue();
                         long dequeue = now;
@@ -164,7 +156,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 else
                 {
                     long nextEvent = nextFrame;
-                    if (nextArrival < ArrivalCount && arrivals[nextArrival] < nextEvent)
+                    if (nextArrival < arrivalCount && arrivals[nextArrival] < nextEvent)
                     {
                         nextEvent = arrivals[nextArrival];
                     }
@@ -172,18 +164,18 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 }
             }
 
-            bool ordered = orderedCount == ArrivalCount;
-            for (int index = 0; index < orderedCount; ++index)
+            bool ordered = true;
+            for (int index = 1; index < orderedCount; ++index)
             {
-                ordered &= order[index] == index;
+                ordered &= order[index - 1] < order[index];
             }
 
-            long[] total = new long[ArrivalCount];
-            long[] producer = new long[ArrivalCount];
-            long[] wait = new long[ArrivalCount];
-            long[] drain = new long[ArrivalCount];
+            long[] total = new long[arrivalCount];
+            long[] producer = new long[arrivalCount];
+            long[] wait = new long[arrivalCount];
+            long[] drain = new long[arrivalCount];
             long totalSum = 0;
-            for (int index = 0; index < ArrivalCount; ++index)
+            for (int index = 0; index < arrivalCount; ++index)
             {
                 if (!observed[index])
                 {
