@@ -453,6 +453,21 @@ health failure or authorize a pilot retry.
 Keep the original health verdict and inputs with their source commitments. Artifact redaction can change telemetry bytes while its envelope retains the unredacted checksum. An
 offline replay of those bytes must retain that checksum rejection and write separate outputs; it cannot establish a valid measurement session.
 
+### Pilot calibration controls
+
+The #510 pilot uses a paired log-ratio estimator. Two independent synthetic implementations validate the analysis rule before any native observation: the preregistered Python
+transform in `scripts/unity/simulate-pilot-controls.py`, driven by `.github/perf/pilot-analysis-controls.v1.json`, and the managed lane in `.net-tests/CalibrationControlTests.cs`.
+The declared checks are:
+
+- A/A false-positive and +3% boundary rejection must have a Wilson upper bound at or below 0.055.
+- 95% interval coverage and +5% positive power must have Wilson lower bounds at or above 0.945 and 0.90.
+- A/A bias must stay within four Monte Carlo standard errors, and the estimate and 95% interval precision must match the paired-noise model within 15%.
+- The managed controls emit `DXM_CALIBRATION_CONTROLS_V1` and `DXM_CALIBRATION_BIAS_V1`; the Python report retains its seed, config hash and fixed 100,000 replicates. The config
+  pins the analysis source hash, and the script rejects source drift against its own bytes.
+
+These are synthetic analysis controls. They do not measure host variance, build-pair, period, carryover or health effects, and they do not qualify confirmatory inference. Those
+remain #510 gates on the full native pilot.
+
 ### In-process paired stability evidence
 
 The published comparison job builds and launches one Standalone IL2CPP Release player. A dedicated fixture prepares DxMessaging and MessagePipe together for each scenario that both
