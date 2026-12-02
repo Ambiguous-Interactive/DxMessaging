@@ -2,6 +2,7 @@ namespace DxMessaging.Tests.Runtime.Core
 {
     using System;
     using System.Collections.Generic;
+    using System.Reflection;
     using System.Runtime.CompilerServices;
     using DxMessaging.Core.DataStructure;
     using NUnit.Framework;
@@ -213,6 +214,20 @@ namespace DxMessaging.Tests.Runtime.Core
             return (removedReference, clearedReference);
         }
 #endif
+
+        [Test]
+        public void NextCapacityRejectsGrowthPastTheMaximum()
+        {
+            MethodInfo nextCapacity = typeof(IntKeyMap<object>).GetMethod("NextCapacity", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.IsNotNull(nextCapacity, "The map must retain its capacity-growth guard.");
+            Assert.AreEqual(1 << 30, (int)nextCapacity.Invoke(null, new object[] { 1 << 29 }), "The last growth step must reach the maximum capacity.");
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => nextCapacity.Invoke(null, new object[] { 1 << 30 }),
+                "Growing past the maximum capacity must fail instead of overflowing the array length."
+            );
+            Assert.IsTrue(exception.InnerException is InvalidOperationException, "The guard must report its maximum-capacity contract.");
+        }
 
         [Test]
         public void HighBitSpacedKeysDistributeAcrossBucketsAndRemainReachable()
