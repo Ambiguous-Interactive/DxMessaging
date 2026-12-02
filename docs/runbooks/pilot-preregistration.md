@@ -59,6 +59,9 @@ Express each log bound as a rate change with `exp(bound) - 1` before comparing i
 - Target superiority requires a one-sided 95% lower effect bound greater than `+3%`.
 - A reachable affected row requires a one-sided 95% lower bound greater than `-3%`.
 - An untouched sentinel or A/A control uses a TOST 90% interval wholly inside `[-3%, +3%]`.
+- The pilot reducer centers sentinel rows on their shared mean. Equal movement can cancel in both normalized rows, as shown by the
+  [synthetic sentinel check](https://github.com/Ambiguous-Interactive/DxMessaging/issues/510#issuecomment-7355727939). Require raw sentinel contrasts for equivalence before using
+  these diagnostics to qualify a claim.
 - #414 parity requires all six co-primary DxMessaging/MessagePipe lower bounds to be at least `0.90`.
 - The design must provide at least 90% power at a preregistered true alternative strictly above `+3%`, not at the null boundary, plus a precision target.
 - Synthetic bias, coverage, false-reject, power, and precision checks are pinned by
