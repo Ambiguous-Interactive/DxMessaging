@@ -2,6 +2,7 @@ namespace DxMessaging.Tests.Runtime.Core
 {
     using System;
     using System.Reflection;
+    using System.Runtime.InteropServices;
     using DxMessaging.Core;
     using DxMessaging.Core.MessageBus;
     using DxMessaging.Tests.Runtime.Scripts.Messages;
@@ -210,6 +211,122 @@ namespace DxMessaging.Tests.Runtime.Core
             {
                 counter.SetValue(null, original);
             }
+        }
+
+        [Test]
+        public void OutOfOrderStagedRemovalsReplayOnlyTheRemainingRegistrations()
+        {
+            BusType bus = new() { DiagnosticsMode = false };
+            using LeakWatcher watcher = new(bus, label: nameof(OutOfOrderStagedRemovalsReplayOnlyTheRemainingRegistrations));
+            MessageHandler handler = new(new InstanceId(OwnerOne), bus) { active = true };
+            int firstCalls = 0;
+            int secondCalls = 0;
+            int thirdCalls = 0;
+            int fourthCalls = 0;
+            int replacementCalls = 0;
+
+            using MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
+            token.DiagnosticMode = false;
+            MessageRegistrationHandle first = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++firstCalls, priority: 1);
+            MessageRegistrationHandle second = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++secondCalls, priority: 2);
+            MessageRegistrationHandle third = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++thirdCalls, priority: 3);
+            MessageRegistrationHandle fourth = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++fourthCalls, priority: 4);
+            Assert.AreEqual(0, bus.RegisteredUntargeted, "Staged registrations must not reach the bus before Enable.");
+
+            token.RemoveRegistration(third);
+            token.RemoveRegistration(first);
+            token.RemoveRegistration(fourth);
+            MessageRegistrationHandle replacement = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++replacementCalls, priority: 5);
+            Assert.AreNotEqual(first, replacement);
+            Assert.AreNotEqual(third, replacement);
+            Assert.AreNotEqual(fourth, replacement);
+
+            token.Enable();
+            Assert.AreEqual(2, bus.RegisteredUntargeted, "Only the middle registration and its replacement remain staged.");
+            Broadcast(bus);
+            Assert.AreEqual(0, firstCalls);
+            Assert.AreEqual(1, secondCalls, "The untouched middle registration replays.");
+            Assert.AreEqual(0, thirdCalls);
+            Assert.AreEqual(0, fourthCalls);
+            Assert.AreEqual(1, replacementCalls, "A registration added after out-of-order removals replays.");
+
+            token.RemoveRegistration(second);
+            Broadcast(bus);
+            Assert.AreEqual(1, secondCalls, "A removed middle registration stops dispatching.");
+            Assert.AreEqual(2, replacementCalls, "Removing the remaining middle registration leaves the replacement live.");
+
+            token.RemoveRegistration(replacement);
+            Broadcast(bus);
+            Assert.AreEqual(2, replacementCalls);
+            Assert.AreEqual(0, bus.RegisteredUntargeted);
+        }
+
+        [Test]
+        public void OutOfOrderActiveRemovalsRejectStaleReplayOfReusedSlots()
+        {
+            BusType bus = new() { DiagnosticsMode = false };
+            using LeakWatcher watcher = new(bus, label: nameof(OutOfOrderActiveRemovalsRejectStaleReplayOfReusedSlots));
+            MessageHandler handler = new(new InstanceId(OwnerOne), bus) { active = true };
+            int firstCalls = 0;
+            int secondCalls = 0;
+            int thirdCalls = 0;
+            int fourthCalls = 0;
+            int replacementCalls = 0;
+            int middleReplacementCalls = 0;
+
+            using MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
+            token.DiagnosticMode = false;
+            token.Enable();
+            MessageRegistrationHandle first = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++firstCalls, priority: 1);
+            MessageRegistrationHandle second = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++secondCalls, priority: 2);
+            MessageRegistrationHandle third = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++thirdCalls, priority: 3);
+            MessageRegistrationHandle fourth = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++fourthCalls, priority: 4);
+
+            token.RemoveRegistration(second);
+            token.RemoveRegistration(fourth);
+            MessageRegistrationHandle replacement = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++replacementCalls, priority: 5);
+            MessageRegistrationHandle middleReplacement = token.RegisterUntargeted<SimpleUntargetedMessage>(
+                (in SimpleUntargetedMessage _) => ++middleReplacementCalls,
+                priority: 6
+            );
+            Assert.AreEqual(fourth.Slot, replacement.Slot, "The regression requires the freed tail slot to be reused.");
+            Assert.AreEqual(second.Slot, middleReplacement.Slot, "The regression requires the freed middle slot to be reused.");
+            Assert.AreNotEqual(fourth, replacement);
+            Assert.AreNotEqual(second, middleReplacement);
+
+            token.RemoveRegistration(second);
+            token.RemoveRegistration(fourth);
+            Broadcast(bus);
+            Assert.AreEqual(1, firstCalls);
+            Assert.AreEqual(0, secondCalls, "Replaying a removed middle handle must stay inert.");
+            Assert.AreEqual(1, thirdCalls);
+            Assert.AreEqual(0, fourthCalls, "Replaying a stale tail handle must not remove the reused slot.");
+            Assert.AreEqual(1, replacementCalls, "The replacement occupies the reused tail slot and dispatches.");
+            Assert.AreEqual(1, middleReplacementCalls, "The replacement occupies the reused middle slot and dispatches.");
+            Assert.AreEqual(4, bus.RegisteredUntargeted);
+
+            token.RemoveRegistration(first);
+            Broadcast(bus);
+            Assert.AreEqual(1, firstCalls, "Removing the head leaves the rest of the replayed order live.");
+            Assert.AreEqual(2, thirdCalls);
+            Assert.AreEqual(2, replacementCalls);
+            Assert.AreEqual(2, middleReplacementCalls);
+            Assert.AreEqual(3, bus.RegisteredUntargeted);
+
+            token.RemoveRegistration(third);
+            token.RemoveRegistration(replacement);
+            token.RemoveRegistration(middleReplacement);
+            Broadcast(bus);
+            Assert.AreEqual(2, replacementCalls);
+            Assert.AreEqual(2, middleReplacementCalls);
+            Assert.AreEqual(0, bus.RegisteredUntargeted);
+        }
+
+        [Test]
+        public void RegistrationHandleStaysWithinTheSixteenByteBudget()
+        {
+            int size = Marshal.SizeOf(typeof(MessageRegistrationHandle));
+            Assert.LessOrEqual(size, 16, "The #502 opaque handle must stay at or below the current 16-byte budget.");
         }
 
         private static void Broadcast(BusType bus)
