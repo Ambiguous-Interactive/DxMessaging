@@ -103,6 +103,22 @@ namespace DxMessaging.Tests.Runtime.Core
                 state => state.Remove(),
                 state => Assert.That(state.Bus.RegisteredUntargeted, Is.Zero, "Priority Remove must clear every bucket.")
             );
+            Measure(
+                "Priority",
+                "Dispatch",
+                cardinality,
+                () => new ChurnState(cardinality, token: true, distinctPriorities: true),
+                state =>
+                {
+                    state.StageAndEnable();
+                    _ = state.Dispatch();
+                },
+                state =>
+                {
+                    _ = state.Dispatch();
+                },
+                state => Assert.That(state.Dispatch(), Is.EqualTo(cardinality), "Priority dispatch must deliver every registration.")
+            );
         }
 
         [TestCase(1)]
