@@ -64,6 +64,24 @@ namespace DxMessaging.Tests.Runtime.Core
                 state => state.Disable(),
                 state => Assert.That(state.Bus.RegisteredUntargeted, Is.Zero, "Disable must clear every registration.")
             );
+            Measure(
+                "TokenBatch",
+                "Stage",
+                cardinality,
+                () => new ChurnState(cardinality, token: true),
+                state => { },
+                state => state.StageBatch(),
+                state => Assert.That(state.Bus.RegisteredUntargeted, Is.Zero, "Batch Stage must not register on the bus yet.")
+            );
+            Measure(
+                "TokenBatch",
+                "Remove",
+                cardinality,
+                () => new ChurnState(cardinality, token: true),
+                state => state.StageAndEnable(),
+                state => state.RemoveBatch(),
+                state => Assert.That(state.Bus.RegisteredUntargeted, Is.Zero, "Batch Remove must clear every registration.")
+            );
         }
 
         [TestCase(1)]
@@ -202,6 +220,16 @@ namespace DxMessaging.Tests.Runtime.Core
                 {
                     _handles[index] = _token.RegisterUntargeted<ChurnMessage>(_callbacks[index]);
                 }
+            }
+
+            internal void StageBatch()
+            {
+                _ = _token.RegisterUntargetedBatch<ChurnMessage>(_callbacks, 0, _handles);
+            }
+
+            internal void RemoveBatch()
+            {
+                _ = _token.TryRemoveRegistrations(_handles);
             }
 
             internal void Enable()

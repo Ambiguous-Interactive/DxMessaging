@@ -2124,6 +2124,62 @@ namespace DxMessaging.Core
             return true;
         }
 
+        /// <summary>
+        /// Research prototype for #502: stages a batch of untargeted fast handlers as one
+        /// validated transaction. Enabled tokens validate every handler before registering
+        /// any of them; a registration failure rolls back the handles already registered.
+        /// Disabled tokens stage the batch and defer validation to <see cref="Enable"/>.
+        /// </summary>
+        /// <typeparam name="T">Untargeted message type.</typeparam>
+        /// <param name="handlers">Handlers to stage in order.</param>
+        /// <param name="priority">Priority for every handler in the batch.</param>
+        /// <param name="destination">Receives one handle per staged handler.</param>
+        /// <returns>The number of staged registrations.</returns>
+        internal int RegisterUntargetedBatch<T>(ReadOnlySpan<MessageHandler.FastHandler<T>> handlers, int priority, Span<MessageRegistrationHandle> destination)
+            where T : IUntargetedMessage
+        {
+            if (handlers.Length != destination.Length)
+            {
+                throw new ArgumentException("Handlers and destination must have the same length.", nameof(destination));
+            }
+            if (_messageHandler == null || handlers.Length == 0)
+            {
+                return 0;
+            }
+
+            UntargetedRegistration<T>[] registrations = new UntargetedRegistration<T>[handlers.Length];
+            for (int index = 0; index < handlers.Length; ++index)
+            {
+                registrations[index] = new UntargetedRegistration<T>(this, RegistrationKind.UntargetedHandlerFast, handlers[index], priority);
+            }
+            if (_enabled)
+            {
+                for (int index = 0; index < registrations.Length; ++index)
+                {
+                    registrations[index].Validate();
+                }
+            }
+
+            int registered = 0;
+            try
+            {
+                for (; registered < registrations.Length; ++registered)
+                {
+                    destination[registered] = InternalRegister(registrations[registered]);
+                }
+            }
+            catch
+            {
+                for (int index = 0; index < registered; ++index)
+                {
+                    RemoveRegistration(destination[index]);
+                }
+                throw;
+            }
+
+            return registered;
+        }
+
         /// <summary>Retries cleanup retained after its original staging slot was removed.</summary>
         private void RemoveOrphanDeregistration(MessageRegistrationHandle handle)
         {

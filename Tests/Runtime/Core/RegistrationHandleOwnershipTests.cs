@@ -424,6 +424,79 @@ namespace DxMessaging.Tests.Runtime.Core
             Assert.AreEqual(0, bus.RegisteredUntargeted);
         }
 
+        [Test]
+        public void BatchRegistrationStagesAndEnablesEveryHandler()
+        {
+            BusType bus = new() { DiagnosticsMode = false };
+            using LeakWatcher watcher = new(bus, label: nameof(BatchRegistrationStagesAndEnablesEveryHandler));
+            MessageHandler handler = new(new InstanceId(OwnerOne), bus) { active = true };
+            int firstCalls = 0;
+            int secondCalls = 0;
+            int thirdCalls = 0;
+            MessageHandler.FastHandler<SimpleUntargetedMessage> first = (in SimpleUntargetedMessage _) => ++firstCalls;
+            MessageHandler.FastHandler<SimpleUntargetedMessage> second = (in SimpleUntargetedMessage _) => ++secondCalls;
+            MessageHandler.FastHandler<SimpleUntargetedMessage> third = (in SimpleUntargetedMessage _) => ++thirdCalls;
+            MessageRegistrationHandle[] handles = new MessageRegistrationHandle[3];
+
+            using MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
+            token.DiagnosticMode = false;
+            int registered = token.RegisterUntargetedBatch<SimpleUntargetedMessage>(new[] { first, second, third }, 0, handles);
+            Assert.AreEqual(3, registered);
+            Assert.AreEqual(0, bus.RegisteredUntargeted, "A disabled token stages the batch without reaching the bus.");
+
+            token.Enable();
+            Broadcast(bus);
+            Assert.AreEqual(1, firstCalls);
+            Assert.AreEqual(1, secondCalls);
+            Assert.AreEqual(1, thirdCalls);
+
+            Assert.IsTrue(token.TryRemoveRegistrations(handles));
+            Broadcast(bus);
+            Assert.AreEqual(1, firstCalls);
+            Assert.AreEqual(1, secondCalls);
+            Assert.AreEqual(1, thirdCalls);
+            Assert.AreEqual(0, bus.RegisteredUntargeted);
+        }
+
+        [Test]
+        public void BatchRegistrationValidatesEveryHandlerBeforeRegistering()
+        {
+            BusType bus = new() { DiagnosticsMode = false };
+            using LeakWatcher watcher = new(bus, label: nameof(BatchRegistrationValidatesEveryHandlerBeforeRegistering));
+            MessageHandler handler = new(new InstanceId(OwnerOne), bus) { active = true };
+            int calls = 0;
+            MessageHandler.FastHandler<SimpleUntargetedMessage> valid = (in SimpleUntargetedMessage _) => ++calls;
+            MessageHandler.FastHandler<SimpleUntargetedMessage> invalid = null;
+            MessageRegistrationHandle[] handles = new MessageRegistrationHandle[2];
+
+            using MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
+            token.DiagnosticMode = false;
+            token.Enable();
+            Assert.Throws<ArgumentNullException>(
+                () => token.RegisterUntargetedBatch<SimpleUntargetedMessage>(new[] { valid, invalid }, 0, handles),
+                "An enabled batch must reject a null handler before registering the valid one."
+            );
+            Broadcast(bus);
+            Assert.AreEqual(0, calls, "The rejected batch must not leave the valid handler registered.");
+            Assert.AreEqual(0, bus.RegisteredUntargeted);
+        }
+
+        [Test]
+        public void BatchRegistrationRejectsMismatchedDestinationLength()
+        {
+            BusType bus = new() { DiagnosticsMode = false };
+            using LeakWatcher watcher = new(bus, label: nameof(BatchRegistrationRejectsMismatchedDestinationLength));
+            MessageHandler handler = new(new InstanceId(OwnerOne), bus) { active = true };
+            MessageHandler.FastHandler<SimpleUntargetedMessage> first = (in SimpleUntargetedMessage _) => { };
+            MessageHandler.FastHandler<SimpleUntargetedMessage> second = (in SimpleUntargetedMessage _) => { };
+            MessageRegistrationHandle[] handles = new MessageRegistrationHandle[1];
+
+            using MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
+            token.DiagnosticMode = false;
+            Assert.Throws<ArgumentException>(() => token.RegisterUntargetedBatch<SimpleUntargetedMessage>(new[] { first, second }, 0, handles));
+            Assert.AreEqual(0, bus.RegisteredUntargeted);
+        }
+
         private static void Broadcast(BusType bus)
         {
             SimpleUntargetedMessage message = new();
