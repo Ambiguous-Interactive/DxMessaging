@@ -28,6 +28,7 @@ on:
       - ".docs-tests/**"
       - ".devcontainer/**"
       - ".github/ISSUE_TEMPLATE/**"
+      - ".github/merge-policy-attestation.json"
       - "scripts/llm/**"
       - "scripts/wiki/**"
       - "scripts/__tests__/llm-harness.test.js"
@@ -111,7 +112,7 @@ jobs:
           # paths-ignore list in unity-tests.yml, so this gate reports green
           # exactly when that workflow is absent. scripts/__tests__/ci-aggregate-workflow.test.js
           # asserts the lockstep and the path vectors.
-          documentation_only_pattern='^(\.devcontainer/|\.github/ISSUE_TEMPLATE/|scripts/(llm|wiki)/|scripts/__tests__/llm-harness\.test\.js(\.meta)?$|[^/]+\.md$|docs/|\.docs-tests/|progress/|\.llm/|\.agents/|\.claude/|Samples~/.*\.(md|markdown)$|(AGENTS|GOAL|PLAN)\.md$|llms\.txt$|mkdocs\.yml$|requirements-(docs|brand)\.(in|txt)$)'
+          documentation_only_pattern='^(\.devcontainer/|\.github/ISSUE_TEMPLATE/|\.github/merge-policy-attestation\.json$|scripts/(llm|wiki)/|scripts/__tests__/llm-harness\.test\.js(\.meta)?$|[^/]+\.md$|docs/|\.docs-tests/|progress/|\.llm/|\.agents/|\.claude/|Samples~/.*\.(md|markdown)$|(AGENTS|GOAL|PLAN)\.md$|llms\.txt$|mkdocs\.yml$|requirements-(docs|brand)\.(in|txt)$)'
           non_documentation="$(printf '%s\n' "${files}" | grep -Ev "${documentation_only_pattern}" || true)"
           if [ -n "${non_documentation}" ]; then
             echo "::notice::Non-documentation files also changed; the licensed Unity result comes from the unity-tests workflow."
