@@ -70,6 +70,45 @@ namespace DxMessaging.Tests.Runtime.Core
         [TestCase(16)]
         [TestCase(256)]
         [TestCase(1000)]
+        public void PriorityContainerAllocationRows(int cardinality)
+        {
+            Measure(
+                "Priority",
+                "Stage",
+                cardinality,
+                () => new ChurnState(cardinality, token: true, distinctPriorities: true),
+                state => { },
+                state => state.Stage(),
+                state => Assert.That(state.Bus.RegisteredUntargeted, Is.Zero, "Priority Stage must not register on the bus yet.")
+            );
+            Measure(
+                "Priority",
+                "Enable",
+                cardinality,
+                () => new ChurnState(cardinality, token: true, distinctPriorities: true),
+                state => state.Stage(),
+                state => state.Enable(),
+                state =>
+                {
+                    Assert.That(state.Bus.RegisteredUntargeted, Is.EqualTo(cardinality), "Each distinct priority must publish its own bucket.");
+                    Assert.That(state.Dispatch(), Is.EqualTo(cardinality), "Priority Enable must deliver every registration.");
+                }
+            );
+            Measure(
+                "Priority",
+                "Remove",
+                cardinality,
+                () => new ChurnState(cardinality, token: true, distinctPriorities: true),
+                state => state.StageAndEnable(),
+                state => state.Remove(),
+                state => Assert.That(state.Bus.RegisteredUntargeted, Is.Zero, "Priority Remove must clear every bucket.")
+            );
+        }
+
+        [TestCase(1)]
+        [TestCase(16)]
+        [TestCase(256)]
+        [TestCase(1000)]
         public void DirectBusAllocationRows(int cardinality)
         {
             Measure(
@@ -160,11 +199,13 @@ namespace DxMessaging.Tests.Runtime.Core
             private readonly ChurnCounter[] _counters;
             private readonly MessageRegistrationHandle[] _handles;
             private readonly bool _tokenMode;
+            private readonly bool _distinctPriorities;
 
-            internal ChurnState(int cardinality, bool token)
+            internal ChurnState(int cardinality, bool token, bool distinctPriorities = false)
             {
                 Cardinality = cardinality;
                 _tokenMode = token;
+                _distinctPriorities = distinctPriorities;
                 _bus = new MessageBus { DiagnosticsMode = false };
                 _counters = new ChurnCounter[cardinality];
                 _callbacks = new MessageHandler.FastHandler<ChurnMessage>[cardinality];
@@ -200,7 +241,7 @@ namespace DxMessaging.Tests.Runtime.Core
             {
                 for (int index = 0; index < Cardinality; ++index)
                 {
-                    _handles[index] = _token.RegisterUntargeted<ChurnMessage>(_callbacks[index]);
+                    _handles[index] = _token.RegisterUntargeted<ChurnMessage>(_callbacks[index], priority: _distinctPriorities ? index : 0);
                 }
             }
 
@@ -232,7 +273,7 @@ namespace DxMessaging.Tests.Runtime.Core
             {
                 for (int index = 0; index < Cardinality; ++index)
                 {
-                    _directRegistrations[index] = _bus.RegisterUntargeted<ChurnMessage>(_directHandlers[index]);
+                    _directRegistrations[index] = _bus.RegisterUntargeted<ChurnMessage>(_directHandlers[index], priority: _distinctPriorities ? index : 0);
                 }
             }
 
