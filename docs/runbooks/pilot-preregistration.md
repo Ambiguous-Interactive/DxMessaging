@@ -33,7 +33,7 @@ the assignment key against the hash in [the sealed schedule](https://github.com/
 
 For each launch, subtract the mean log-rate ratio of the two sentinels from the row's log-rate ratio. Average the five launch effects per build. Compare the center build to the
 mean of the outer builds, with the sign set by the treatment orientation. The outer mean removes linear drift across equally spaced build positions. Inspect period and carryover
-effects before accepting the design. The reducer leaves carryover unmodeled.
+effects before accepting the design. The reducer has no carryover term.
 
 For each condition and row, compute a one-sided 95% Student-t lower bound with five degrees of freedom. The same critical value gives the two-sided 90% equivalence interval. Treat
 the pilot's per-row flags as diagnostics. Before confirmation, fix the primary row, period and carryover model, and either gatekeeping or Holm correction for any selected secondary
