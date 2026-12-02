@@ -71,8 +71,8 @@
   ],
   "CORRECTNESS_CATEGORY_FILTERS": {
     "editmode": ["!(Stress|Performance|Allocation|MemoryReclaim|UnityRuntime|PerfBench|PerfGate|PerfBaseline)"],
-    "playmode": ["!(Stress|Performance|Allocation|MemoryReclaim|UnityRuntime|PerfBench|PerfGate|PerfBaseline)"],
-    "standalone": ["!(Stress|Performance|Allocation|MemoryReclaim|UnityRuntime|PerfBench|PerfGate|PerfBaseline)"]
+    "playmode": ["!(Stress|Performance|Allocation|MemoryReclaim|PerfBench|PerfGate|PerfBaseline)"],
+    "standalone": ["!(Stress|Performance|Allocation|MemoryReclaim|PerfBench|PerfGate|PerfBaseline)"]
   },
   "STATIC_SCRIPT_INPUTS": [
     ".llm/index.md",
