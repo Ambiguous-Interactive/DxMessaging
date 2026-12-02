@@ -31,10 +31,10 @@ the assignment key against the hash in [the sealed schedule](https://github.com/
 
 ## Estimator and interval
 
-For each launch, subtract the mean log-rate ratio of the two sentinels from the row's log-rate ratio. Average the five launch effects per build. Compare the center build to the
-mean of the outer builds, with the sign set by the treatment orientation. This contrast cancels linear elapsed-time drift only when the center measurement is halfway between the
-outer measurements. Retain the elapsed times and check the effect of unequal spacing, period, and carryover before confirmation. The current reducer uses equal outer weights and
-has no carryover term.
+For each launch, subtract the mean log-rate ratio of the two sentinels from each target's log-rate ratio. Keep each sentinel's own log-rate ratio for its equivalence check. Average
+the five launch effects per build. Compare the center build to the mean of the outer builds, with the sign set by the treatment orientation. This contrast cancels linear
+elapsed-time drift only when the center measurement is halfway between the outer measurements. Retain the elapsed times and check the effect of unequal spacing, period, and
+carryover before confirmation. The current reducer uses equal outer weights and has no carryover term.
 
 For each condition and row, the current reducer reports a one-sided 95% Student-t lower bound with five degrees of freedom. The same critical value gives the two-sided 90%
 equivalence interval. Treat these per-row flags as pilot diagnostics. Each block contributes two palindromes per condition, and shared block effects can invalidate the independence
@@ -59,9 +59,8 @@ Express each log bound as a rate change with `exp(bound) - 1` before comparing i
 - Target superiority requires a one-sided 95% lower effect bound greater than `+3%`.
 - A reachable affected row requires a one-sided 95% lower bound greater than `-3%`.
 - An untouched sentinel or A/A control uses a TOST 90% interval wholly inside `[-3%, +3%]`.
-- The pilot reducer centers sentinel rows on their shared mean. Equal movement can cancel in both normalized rows, as shown by the
-  [synthetic sentinel check](https://github.com/Ambiguous-Interactive/DxMessaging/issues/510#issuecomment-7355727939). Require raw sentinel contrasts for equivalence before using
-  these diagnostics to qualify a claim.
+- Check raw sentinel contrasts for equivalence. The [synthetic sentinel check](https://github.com/Ambiguous-Interactive/DxMessaging/issues/510#issuecomment-7355727939) shows how
+  subtracting a shared mean from both sentinel contrasts could hide equal movement.
 - #414 parity requires all six co-primary DxMessaging/MessagePipe lower bounds to be at least `0.90`.
 - The design must provide at least 90% power at a preregistered true alternative strictly above `+3%`, not at the null boundary, plus a precision target.
 - Synthetic bias, coverage, false-reject, power, and precision checks are pinned by

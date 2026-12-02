@@ -390,7 +390,12 @@ def launch_effects(ratios):
         require(type(ratio) in (int, float) and math.isfinite(ratio) and ratio > 0, f"{scenario}: invalid ratio")
         logs[scenario] = math.log(ratio)
     sentinel_mean = sum(logs[scenario] for scenario in SENTINELS) / 2
-    return {scenario: logs[scenario] - sentinel_mean for scenario in SCENARIOS}
+    # Sentinel equivalence needs each raw effect. Centering the sentinels would
+    # cancel a shared shift and could report equivalence despite real movement.
+    return {
+        scenario: value if scenario in SENTINELS else value - sentinel_mean
+        for scenario, value in logs.items()
+    }
 
 
 def reduce(schedule, assignments, builds):
