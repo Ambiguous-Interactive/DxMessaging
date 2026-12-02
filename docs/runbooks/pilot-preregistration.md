@@ -67,8 +67,10 @@ optional peeking, or outcome-driven run invalidation. Apply health invalidation 
 ## Stopping rule
 
 Stop confirmatory runtime work when positive controls are not detectable, A/A produces false wins, sentinels do not behave as controls, interval coverage fails, or the required
-power or precision target needs more top-level replication than the preregistered feasible maximum. Keep the pilot sample fixed and stop at the sealed 54,000-second serialized
-runner cap. Set the confirmation sample size and numeric precision target before collecting fresh confirmation data.
+power or precision target needs more top-level replication than the preregistered feasible maximum. Keep the pilot sample fixed. The checked-in reducer enforces the original
+54,000-second serialized runner cap. The [owner amendment](https://github.com/Ambiguous-Interactive/DxMessaging/issues/510#issuecomment-6094413182) raises the campaign cap to
+64,800 seconds including prior usage. The checked-in reducer still needs the reviewed cap amendment and complete accounting before native collection can resume. Set the
+confirmation sample size and numeric precision target before collecting fresh confirmation data.
 
 ## Analysis inputs
 
@@ -90,5 +92,5 @@ calculation, intervals, diagnostics, and the decision. Publish evidence through 
 
 ## Limits
 
-No native pilot has been collected. The synthetic controls validate the analysis rule only; they do not estimate host variance, build-pair, period, carryover, or health effects,
-and they do not qualify confirmatory inference. SubUnsub calibration and owner approval remain open.
+The complete native pilot is still pending. The synthetic controls validate the analysis rule only; they do not estimate host variance, build-pair, period, carryover, or health
+effects, and they do not qualify confirmatory inference. SubUnsub calibration and owner approval remain open.
