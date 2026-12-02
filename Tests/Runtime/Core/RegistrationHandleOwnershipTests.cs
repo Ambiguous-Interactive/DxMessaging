@@ -272,6 +272,7 @@ namespace DxMessaging.Tests.Runtime.Core
             int thirdCalls = 0;
             int fourthCalls = 0;
             int replacementCalls = 0;
+            int middleReplacementCalls = 0;
 
             using MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
             token.DiagnosticMode = false;
@@ -284,8 +285,14 @@ namespace DxMessaging.Tests.Runtime.Core
             token.RemoveRegistration(second);
             token.RemoveRegistration(fourth);
             MessageRegistrationHandle replacement = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++replacementCalls, priority: 5);
+            MessageRegistrationHandle middleReplacement = token.RegisterUntargeted<SimpleUntargetedMessage>(
+                (in SimpleUntargetedMessage _) => ++middleReplacementCalls,
+                priority: 6
+            );
             Assert.AreEqual(fourth.Slot, replacement.Slot, "The regression requires the freed tail slot to be reused.");
+            Assert.AreEqual(second.Slot, middleReplacement.Slot, "The regression requires the freed middle slot to be reused.");
             Assert.AreNotEqual(fourth, replacement);
+            Assert.AreNotEqual(second, middleReplacement);
 
             token.RemoveRegistration(second);
             token.RemoveRegistration(fourth);
@@ -294,20 +301,24 @@ namespace DxMessaging.Tests.Runtime.Core
             Assert.AreEqual(0, secondCalls, "Replaying a removed middle handle must stay inert.");
             Assert.AreEqual(1, thirdCalls);
             Assert.AreEqual(0, fourthCalls, "Replaying a stale tail handle must not remove the reused slot.");
-            Assert.AreEqual(1, replacementCalls, "The replacement occupies the reused slot and dispatches.");
-            Assert.AreEqual(3, bus.RegisteredUntargeted);
+            Assert.AreEqual(1, replacementCalls, "The replacement occupies the reused tail slot and dispatches.");
+            Assert.AreEqual(1, middleReplacementCalls, "The replacement occupies the reused middle slot and dispatches.");
+            Assert.AreEqual(4, bus.RegisteredUntargeted);
 
             token.RemoveRegistration(first);
             Broadcast(bus);
             Assert.AreEqual(1, firstCalls, "Removing the head leaves the rest of the replayed order live.");
             Assert.AreEqual(2, thirdCalls);
             Assert.AreEqual(2, replacementCalls);
-            Assert.AreEqual(2, bus.RegisteredUntargeted);
+            Assert.AreEqual(2, middleReplacementCalls);
+            Assert.AreEqual(3, bus.RegisteredUntargeted);
 
             token.RemoveRegistration(third);
             token.RemoveRegistration(replacement);
+            token.RemoveRegistration(middleReplacement);
             Broadcast(bus);
             Assert.AreEqual(2, replacementCalls);
+            Assert.AreEqual(2, middleReplacementCalls);
             Assert.AreEqual(0, bus.RegisteredUntargeted);
         }
 
