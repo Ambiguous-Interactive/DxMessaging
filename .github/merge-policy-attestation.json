@@ -9,7 +9,8 @@
       "requiredContexts": [
         "CI Success",
         "Unity CI Success",
-        "Devcontainer CI Success"
+        "Devcontainer CI Success",
+        "Release Merge Guard"
       ],
       "bypassActors": [
         { "actorType": "Integration", "actorId": 3977200, "bypassMode": "always" }
