@@ -15,7 +15,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         private const int Pairs = 96;
         private const double Noise = 0.10;
         private const double OneSidedT = 1.661052;
-        private const double TwoSidedT = 2.570581835636314;
+        private const double TwoSidedT95Df95 = 1.9852510035054762;
         private const int Seed = 0x5100510;
 
         [Test]
@@ -86,7 +86,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
                 double estimate = MeasurePoint(random, 1.0, out double standardError);
                 sum += estimate;
                 sumSquares += estimate * estimate;
-                halfWidthSum += TwoSidedT * standardError;
+                halfWidthSum += TwoSidedT95Df95 * standardError;
             }
 
             double mean = sum / Repeats;
@@ -95,7 +95,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             double monteCarloStandardError = estimateSd / Math.Sqrt(Repeats);
             double meanHalfWidth = halfWidthSum / Repeats;
             double expectedSd = Noise * Math.Sqrt(2.0 / Pairs);
-            double expectedHalfWidth = TwoSidedT * expectedSd;
+            double expectedHalfWidth = TwoSidedT95Df95 * expectedSd;
             TestContext.Out.WriteLine(
                 "DXM_CALIBRATION_BIAS_V1 repeats="
                     + Repeats.ToString(CultureInfo.InvariantCulture)
