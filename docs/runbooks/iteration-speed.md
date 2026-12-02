@@ -159,6 +159,17 @@ matching. The corresponding PlayMode times were 27.51 and 11.83 seconds. The wor
 comparison, but one of three PlayMode pairs slowed from 9.93 to 10.14 seconds. The existing redactor passed the original validation. See the
 [Windows profile](https://github.com/Ambiguous-Interactive/DxMessaging/actions/runs/45104084768/job/137461300418).
 
+## Process-cold build reuse
+
+The licensed process-cold lane builds three independent players so a fresh player start can be measured for each one. A fully clean project per player costs three IL2CPP
+codegen/C++ compiles: about five minutes each on the 32-thread ELI-MACHINE runner, or roughly fifteen minutes before launches. The first build now seeds the project's import and
+Bee/IL2CPP cache; builds two and three reuse that warm project and remove only the generated player output first. Each still runs its own `BuildPipeline.BuildPlayer`, produces its
+own player binary and runs its own launch, so the distribution remains a player-process distribution. Build-to-build compile variance is not sampled by this default; pass
+`-IsolateProjectPerBuild` when fully clean independent builds are required.
+
+The post-build `STATUS_ACCESS_VIOLATION` warnings from Unity are shutdown crashes that happen after a valid build artifact is written. The harness already treats the artifact as
+the source of truth; they are not build failures and should not trigger a retry.
+
 ## Local commands
 
 On a fresh checkout, run `dotnet restore .net-tests/DxMessaging.Net.Tests.csproj` for runtime work or
