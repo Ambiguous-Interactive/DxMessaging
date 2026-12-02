@@ -1,5 +1,6 @@
 """Exercise the package-owned Unity warning gate without launching the Editor."""
 
+import json
 import shutil
 import subprocess
 import tempfile
@@ -110,6 +111,51 @@ class PackageOwnedUnityWarningTests(unittest.TestCase):
         code, output = self.run_scan(None)
         self.assertNotEqual(code, 0, output)
         self.assertIn("log is missing", output)
+
+
+    def test_comparison_playmode_keeps_compiler_warnings_without_ci_analyzers(self) -> None:
+        assert PWSH is not None
+        with tempfile.TemporaryDirectory(prefix="dxm-") as directory:
+            workspace = Path(directory)
+            project = workspace / "p"
+            result = subprocess.run(
+                [
+                    PWSH,
+                    "-NoLogo",
+                    "-NoProfile",
+                    "-File",
+                    str(RUNNER),
+                    "-UnityVersion",
+                    "6000.6.0f1",
+                    "-TestMode",
+                    "playmode",
+                    "-AssemblyNames",
+                    "WallstopStudios.DxMessaging.Tests.00.Runtime.Comparisons",
+                    "-ArtifactsPath",
+                    str(workspace / "artifacts"),
+                    "-RepoRoot",
+                    str(ROOT),
+                    "-ProjectPath",
+                    str(project),
+                    "-CachePath",
+                    str(workspace / "cache"),
+                    "-IncludeComparisons",
+                    "-GenerateOnly",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            response = (project / "Assets" / "csc.rsp").read_text(encoding="utf-8-sig")
+            self.assertEqual(response.splitlines(), ["-warnaserror", "-warn:9999"])
+            manifest = json.loads(
+                (project / "Packages" / "manifest.json").read_text(encoding="utf-8-sig")
+            )
+            self.assertIn("com.cysharp.messagepipe", manifest["dependencies"])
+            self.assertIn("com.unity.ugui", manifest["dependencies"])
+
 
     def test_runner_enforces_the_scan_after_test_results(self):
         source = RUNNER.read_text(encoding="utf-8")

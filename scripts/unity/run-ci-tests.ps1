@@ -4443,7 +4443,10 @@ EditorSettings:
         }
         $cscOptions += "-define:$shippingDefine"
     }
-    if ($includeIntegrations -and -not $SkipCiAnalyzers -and $Mode -ne 'webgl') {
+    # The comparison PlayMode allocation gate also compiles vendor sources such as uGUI.
+    # Match its original compiler scope and retain compiler warnings as errors.
+    $comparisonPlayMode = $Mode -eq 'playmode' -and $IncludeComparisons
+    if ($includeIntegrations -and -not $comparisonPlayMode -and -not $SkipCiAnalyzers -and $Mode -ne 'webgl') {
         $ciAnalyzerInstallation = Install-CiAnalyzers -Root $Root -Project $project
         foreach ($ciAnalyzerPath in @($ciAnalyzerInstallation.AnalyzerPaths)) {
             $cscOptions += "-analyzer:`"$ciAnalyzerPath`""
