@@ -12,22 +12,32 @@ and precision?
 
 The sentinel-normalized paired log-rate effect for each preregistered target row, with a one-sided 95% lower bound.
 
-Target rows are GlobalToOne, StructNoBox, Filtered, SubUnsub, GlobalToMany, and KeyedToOne. FilteredPostProcess is secondary where the paired protocol supports it. Every affected
-row declares at least two untouched sentinels.
+The dispatch targets are GlobalToOne, StructNoBox, Filtered, PostProcess, and FilteredPostProcess. GlobalToMany and KeyedToOne are untouched sentinels. SubUnsub uses a separate
+lifecycle protocol.
 
 ## Independent unit and hierarchy
 
-One matched clean IL2CPP build pair is the independent unit. Five player launches per binary and the cycles inside a launch are nested subsamples; emits are not replicates. Host
-and Unity version remain fixed strata until enough levels exist to generalize.
+The executable pilot implements the issue's clean-pair design as a three-build palindrome. One palindrome is the independent unit. Each palindrome uses three independently clean
+IL2CPP builds from the same source tree, with five launches per build. Cycles and emits are nested within launches. Host and Unity version remain fixed strata.
 
-The pilot requires at least five independently clean identical-source build pairs, five launches per binary, and at least three day/order blocks. Same-implementation A/A controls
-and +3%, +5%, and +10% injected effects are included in the same hierarchy.
+The checked-in schedule fixes 24 palindromes, 72 builds, and 360 launches across three day/order blocks. Each block contains both orientations for A/A, +3% boundary, +5% positive,
+and +10% positive. This yields six independent units per condition.
 
 ## Randomization and order
 
-[`scripts/unity/generate-pilot-schedule.py`](https://github.com/Ambiguous-Interactive/DxMessaging/blob/master/scripts/unity/generate-pilot-schedule.py) seals the schedule and
-assignment key before collection. It balances C/A/C versus A/C/A orientation and uses the complementary `ABBABAAB` and `BAABABBA` within-binary orders. The seed, schedule bytes,
-and generator source hash are retained with the assignment key.
+[The schedule generator](https://github.com/Ambiguous-Interactive/DxMessaging/blob/master/scripts/unity/generate-pilot-schedule.py) balances C/A/C and A/C/A orientations, encoded
+as ABA and BAB before unblinding. Launches use the complementary `ABBABAAB` and `BAABABBA` within-binary orders. Retain the seed, schedule bytes, and generator source hash. Verify
+the assignment key against the hash in [the sealed schedule](https://github.com/Ambiguous-Interactive/DxMessaging/blob/master/.github/perf/pilot-schedule.v1.json).
+
+## Estimator and interval
+
+For each launch, subtract the mean log-rate ratio of the two sentinels from the row's log-rate ratio. Average the five launch effects per build. Compare the center build to the
+mean of the outer builds, with the sign set by the treatment orientation. The outer mean removes linear drift across equally spaced build positions. Inspect period and carryover
+effects before accepting the design. The reducer leaves carryover unmodeled.
+
+For each condition and row, compute a one-sided 95% Student-t lower bound with five degrees of freedom. The same critical value gives the two-sided 90% equivalence interval. Treat
+the pilot's per-row flags as diagnostics. Before confirmation, fix the primary row, period and carryover model, and either gatekeeping or Holm correction for any selected secondary
+claims.
 
 ## Factors and workloads
 
@@ -52,12 +62,13 @@ and generator source hash are retained with the assignment key.
 ## Invalidation
 
 Reject the whole block, retaining its raw data, on manifest drift, pseudo-replication, duplicate builds, changed outer arms, source/tree mismatch, failed controls, moved sentinels,
-optional peeking, or outcome-driven run invalidation. A retry or replay does not erase an earlier failure.
+optional peeking, or outcome-driven run invalidation. Apply health invalidation before revealing the assignment. Retain failed attempts alongside retries.
 
 ## Stopping rule
 
 Stop confirmatory runtime work when positive controls are not detectable, A/A produces false wins, sentinels do not behave as controls, interval coverage fails, or the required
-power/precision needs more top-level replication than the preregistered feasible maximum. Improve measurement before resuming.
+power or precision target needs more top-level replication than the preregistered feasible maximum. Keep the pilot sample fixed and stop at the sealed 54,000-second serialized
+runner cap. Set the confirmation sample size and numeric precision target before collecting fresh confirmation data.
 
 ## Analysis inputs
 
@@ -68,7 +79,8 @@ power/precision needs more top-level replication than the preregistered feasible
 - [`.github/perf/pilot-analysis-controls.v1.json`](https://github.com/Ambiguous-Interactive/DxMessaging/blob/master/.github/perf/pilot-analysis-controls.v1.json), which pins the
   analysis source hash, seed, truth levels, and fixed replicates.
 
-The paired hierarchy, randomized schedule, estimator, interval, multiplicity, and stopping rule above define the analysis. SubUnsub uses its separate lifecycle protocol.
+Pin the reducer and extractor source hashes in the work settings. Verify the source commit and tree, physical control calibration, and the audited Actions job ledger before
+reduction.
 
 ## Immutable evidence
 
