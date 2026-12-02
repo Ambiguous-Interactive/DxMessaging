@@ -347,6 +347,22 @@ test("script validators run once while script tests stay cross-platform", () => 
   assert.match(validators, /matrix\.os == 'ubuntu-latest'/);
   assert.match(validators, /\n        run: npm run validate:all\n/);
 });
+test("repository validation has pinned uv on every hosted caller", () => {
+  const consumers = [
+    ["ci.yml", "script-tests"],
+    ["release-prepare.yml", "prepare"],
+    ["release.yml", "validate"]
+  ];
+  for (const [filename, job] of consumers) {
+    const { steps } = readWorkflowDocument(filename).toJS().jobs[job];
+    const validation = steps.findIndex((step) => /^ *npm run validate:all$/m.test(step.run ?? ""));
+    assert.ok(validation > 0, filename);
+    const install = steps[validation - 1];
+    assert.match(install.uses ?? "", /^astral-sh\/setup-uv@[0-9a-f]{40}$/, filename);
+    assert.match(install.with?.version ?? "", /^\d+\.\d+\.\d+$/, filename);
+    assert.equal(install.if, steps[validation].if, filename);
+  }
+});
 test("standalone static-check workflows are not reintroduced", () => {
   for (const workflow of CONSOLIDATED_WORKFLOWS) {
     assert.equal(
