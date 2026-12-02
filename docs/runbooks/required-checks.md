@@ -85,10 +85,11 @@ empty listing, or a count that differs from the event's `changed_files`. The rep
 report `Unity docs gate not applicable`, leaving the required context to `unity-tests.yml`. `scripts/__tests__/ci-aggregate-workflow.test.js` checks the allowlist against both
 licensed workflows and the classifier.
 
-The allowlist includes documentation, root Markdown, agent context, `.devcontainer/`, issue templates, `scripts/llm/`, its harness test, and `scripts/wiki/`. Runtime, editor,
-generator, Unity harness, package configuration, workflow, and unknown paths still run Unity. Static checks continue to validate their relevant inputs. A tooling-only PR avoids the
-newest-version Unity job; runtime PRs retain it. Default-branch pushes retain the applicable static checks; they do not supply Unity compatibility or performance qualification.
-Nightly and manual dispatches supply those lanes. Release preparation requires successful full compatibility and performance evidence for the exact release revision.
+The allowlist includes documentation, root Markdown, agent context, `.devcontainer/`, issue templates, the merge-policy attestation, `scripts/llm/`, its harness test, and
+`scripts/wiki/`. Runtime, editor, generator, Unity harness, package configuration, workflow, and unknown paths still run Unity. Static checks continue to validate their relevant
+inputs. A tooling-only PR avoids the newest-version Unity job; runtime PRs retain it. Default-branch pushes retain the applicable static checks; they do not supply Unity
+compatibility or performance qualification. Nightly and manual dispatches supply those lanes. The performance and benchmark workflows are dispatch-only, so they have no
+pull-request path filter to keep in sync. Release preparation requires successful full compatibility and performance evidence for the exact release revision.
 
 Keep the trigger filters and the companion classifier in sync. GitHub limits
 [trigger diff evaluation](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#git-diff-comparisons) to 300 files. A mixed PR whose Unity input falls

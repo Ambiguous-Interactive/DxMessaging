@@ -102,6 +102,9 @@ class UnityValidationTiersTests(unittest.TestCase):
         cases = [
             ("docs", [["docs/a.md", None]], 1, 0, 0, "false"),
             ("docs meta", [["README.md.meta", None]], 1, 0, 0, "true"),
+            ("attestation", [[".github/merge-policy-attestation.json", None]], 1, 0, 0, "false"),
+            ("attestation with runtime", [[".github/merge-policy-attestation.json", None], ["Runtime/Core/A.cs", None]], 2, 0, 0, "true"),
+            ("renamed into attestation", [[".github/merge-policy-attestation.json", ".github/old.json"]], 1, 0, 0, "true"),
             ("runtime", [["Runtime/Core/A.cs", None]], 1, 0, 0, "true"),
             ("mixed", [["docs/a.md", None], ["Editor/A.cs", None]], 2, 0, 0, "true"),
             ("renamed out of code", [["docs/a.md", "Runtime/A.cs"]], 1, 0, 0, "true"),
