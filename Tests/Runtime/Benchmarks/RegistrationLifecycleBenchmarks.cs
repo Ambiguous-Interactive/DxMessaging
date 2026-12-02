@@ -1460,7 +1460,7 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
             RegistrationLifecycleOperation.Dispose,
         };
 
-        private static readonly int[] Cardinalities = { 1, 4, 16, 1000 };
+        private static readonly int[] Cardinalities = { 1, 16, 256, 1000 };
         private static readonly RegistrationLifecycleBenchmarkCase[] Cases = BuildCases();
 
         public static IReadOnlyList<RegistrationLifecycleBenchmarkCase> All => Cases;
