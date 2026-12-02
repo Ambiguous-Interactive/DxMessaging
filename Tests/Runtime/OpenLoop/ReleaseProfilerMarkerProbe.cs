@@ -5,10 +5,10 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Runtime.CompilerServices;
+    using global::Unity.Profiling;
+    using global::Unity.Profiling.LowLevel;
+    using global::Unity.Profiling.LowLevel.Unsafe;
     using NUnit.Framework;
-    using Unity.Profiling;
-    using Unity.Profiling.LowLevel;
-    using Unity.Profiling.LowLevel.Unsafe;
     using UnityEngine;
 
     [Category("Fast")]
