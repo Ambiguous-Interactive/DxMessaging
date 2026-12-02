@@ -13,6 +13,12 @@ inputs:
       verification if this file is absent or invalid.
     required: false
     default: ""
+  required-passed-test-cases:
+    description: >-
+      Optional newline-delimited NUnit full names. Each must appear exactly once
+      and have a Passed result in the selected XML file.
+    required: false
+    default: ""
   label:
     description: "Human label used in log lines and annotations."
     required: false
@@ -41,6 +47,7 @@ runs:
       env:
         DXM_EXPECTED_EMPTY: ${{ inputs.expected-empty }}
         DXM_RESULTS_FILE: ${{ inputs.results-file }}
+        DXM_REQUIRED_PASSED_CASES: ${{ inputs.required-passed-test-cases }}
         # Keep the script literal. Inline inputs make the runner turn the whole
         # script into a format expression subject to its expression length limit.
         DXM_RESULTS_DIR: ${{ inputs.results-dir }}
@@ -538,5 +545,19 @@ runs:
           }
           Write-Host "::error::$problem; see $($xml.FullName)"
           exit 1
+        }
+        $requiredCases = @($env:DXM_REQUIRED_PASSED_CASES -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($requiredCases.Count -gt 0) {
+          $caseResults = @($run.SelectNodes('.//test-case'))
+          $unverified = @(foreach ($name in $requiredCases) {
+            $matchingCases = @($caseResults | Where-Object { $_.GetAttribute('fullname') -ceq $name })
+            if ($matchingCases.Count -ne 1 -or $matchingCases[0].GetAttribute('result') -cne 'Passed') {
+              $name
+            }
+          })
+          if ($unverified.Count -gt 0) {
+            Write-Host "::error::${label}: Did not find exactly one passing result for $($unverified -join ', ')"
+            exit 1
+          }
         }
         Write-Host "::notice::${label}: total=$total passed=$passed failed=$failed skipped=$skipped"
