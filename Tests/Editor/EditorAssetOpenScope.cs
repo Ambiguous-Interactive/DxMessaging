@@ -32,7 +32,7 @@ namespace DxMessaging.Tests.Editor
         internal int Calls { get; private set; }
         internal int Line { get; private set; }
 
-#if UNITY_6000_6_OR_NEWER
+#if UNITY_6000_3_OR_NEWER
         [OnOpenAsset(int.MinValue)]
         private static bool Observe(UnityEngine.EntityId entityId, int line)
         {
