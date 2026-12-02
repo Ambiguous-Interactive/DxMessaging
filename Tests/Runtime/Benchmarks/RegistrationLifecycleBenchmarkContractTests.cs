@@ -26,10 +26,10 @@ namespace DxMessaging.Tests.Runtime.Benchmarks
             Assert.AreEqual(expectedInvocations, observation.HandlerInvocations);
         }
 
-        [Test, Category("PerfBench")]
+        [Test]
         public void LifecycleMatrixContainsEveryOperationAtEveryRequiredCardinality()
         {
-            int[] cardinalities = { 1, 4, 16, 1000 };
+            int[] cardinalities = { 1, 16, 256, 1000 };
             RegistrationLifecycleOperation[] operations =
             {
                 RegistrationLifecycleOperation.Stage,
