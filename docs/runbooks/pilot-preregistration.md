@@ -32,12 +32,15 @@ the assignment key against the hash in [the sealed schedule](https://github.com/
 ## Estimator and interval
 
 For each launch, subtract the mean log-rate ratio of the two sentinels from the row's log-rate ratio. Average the five launch effects per build. Compare the center build to the
-mean of the outer builds, with the sign set by the treatment orientation. The outer mean removes linear drift across equally spaced build positions. Inspect period and carryover
-effects before accepting the design. The reducer has no carryover term.
+mean of the outer builds, with the sign set by the treatment orientation. This contrast cancels linear elapsed-time drift only when the center measurement is halfway between the
+outer measurements. Retain the elapsed times and check the effect of unequal spacing, period, and carryover before confirmation. The current reducer uses equal outer weights and
+has no carryover term.
 
-For each condition and row, compute a one-sided 95% Student-t lower bound with five degrees of freedom. The same critical value gives the two-sided 90% equivalence interval. Treat
-the pilot's per-row flags as diagnostics. Before confirmation, fix the primary row, period and carryover model, and either gatekeeping or Holm correction for any selected secondary
-claims.
+For each condition and row, the current reducer reports a one-sided 95% Student-t lower bound with five degrees of freedom. The same critical value gives the two-sided 90%
+equivalence interval. Treat these per-row flags as pilot diagnostics. Each block contributes two palindromes per condition, and shared block effects can invalidate the independence
+assumption. The [synthetic block sensitivity study](https://github.com/Ambiguous-Interactive/DxMessaging/issues/510#issuecomment-6874279085) records this limitation. Before
+confirmation, validate interval coverage under the observed block structure and preregister the interval model, primary row, and either gatekeeping or Holm correction for any
+selected secondary claims.
 
 ## Factors and workloads
 
@@ -48,6 +51,9 @@ claims.
 - Build-pair, day/order block, player launch, and within-binary order.
 
 ## Controls and thresholds
+
+Express each log bound as a rate change with `exp(bound) - 1` before comparing it to a percentage threshold. The reducer makes the equivalent comparisons against `log(0.97)` and
+`log(1.03)` on the log scale.
 
 - A/A controls must not produce a false win.
 - Target superiority requires a one-sided 95% lower effect bound greater than `+3%`.
