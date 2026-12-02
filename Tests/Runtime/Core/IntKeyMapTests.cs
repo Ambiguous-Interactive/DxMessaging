@@ -2,6 +2,7 @@ namespace DxMessaging.Tests.Runtime.Core
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using DxMessaging.Core.DataStructure;
     using NUnit.Framework;
 #if !UNITY_2021_3_OR_NEWER
@@ -182,6 +183,36 @@ namespace DxMessaging.Tests.Runtime.Core
             Assert.IsTrue(map.TryGetValue(-9, out object reused), "Cleared storage should accept a new key.");
             Assert.AreSame(first, reused, "Cleared storage should remain reusable.");
         }
+
+#if !UNITY_2021_3_OR_NEWER
+        [Test]
+        public void ClearAndRemoveScrubManagedReferences()
+        {
+            (WeakReference removed, WeakReference cleared) = StoreThenScrub();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.IsFalse(removed.IsAlive, "Remove must clear the removed value reference.");
+            Assert.IsFalse(cleared.IsAlive, "Clear must clear every value reference.");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static (WeakReference removed, WeakReference cleared) StoreThenScrub()
+        {
+            IntKeyMap<object> map = new();
+            object removed = new();
+            object cleared = new();
+            WeakReference removedReference = new(removed);
+            WeakReference clearedReference = new(cleared);
+            map[1] = removed;
+            map[2] = cleared;
+
+            Assert.IsTrue(map.Remove(1));
+            map.Clear();
+            return (removedReference, clearedReference);
+        }
+#endif
 
         [Test]
         public void HighBitSpacedKeysDistributeAcrossBucketsAndRemainReachable()
