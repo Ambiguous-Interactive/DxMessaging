@@ -6,8 +6,8 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
 
     /// <summary>
     /// Synthetic paired-log-ratio calibration controls for the #510 analysis rule. The controls
-    /// validate false-positive, power and boundary behavior of the estimator; they do not use
-    /// native IL2CPP observations and do not claim host variance is calibrated.
+    /// validate false-positive, power, boundary, bias and precision behavior of the estimator;
+    /// they do not use native IL2CPP observations and do not claim host variance is calibrated.
     /// </summary>
     public sealed class CalibrationControlTests
     {
@@ -15,6 +15,7 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
         private const int Pairs = 96;
         private const double Noise = 0.10;
         private const double OneSidedT = 1.661052;
+        private const double TwoSidedT = 2.570581835636314;
         private const int Seed = 0x5100510;
 
         [Test]
@@ -73,7 +74,59 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             Assert.That(power10Rate, Is.GreaterThanOrEqualTo(0.98), "+10% target power");
         }
 
+        [Test]
+        public void PairedLogRatioPointEstimateIsUnbiasedAndMatchesModelPrecision()
+        {
+            Random random = new(Seed);
+            double sum = 0;
+            double sumSquares = 0;
+            double halfWidthSum = 0;
+            for (int repeat = 0; repeat < Repeats; ++repeat)
+            {
+                double estimate = MeasurePoint(random, 1.0, out double standardError);
+                sum += estimate;
+                sumSquares += estimate * estimate;
+                halfWidthSum += TwoSidedT * standardError;
+            }
+
+            double mean = sum / Repeats;
+            double variance = Math.Max(0, (sumSquares - Repeats * mean * mean) / (Repeats - 1));
+            double estimateSd = Math.Sqrt(variance);
+            double monteCarloStandardError = estimateSd / Math.Sqrt(Repeats);
+            double meanHalfWidth = halfWidthSum / Repeats;
+            double expectedSd = Noise * Math.Sqrt(2.0 / Pairs);
+            double expectedHalfWidth = TwoSidedT * expectedSd;
+            TestContext.Out.WriteLine(
+                "DXM_CALIBRATION_BIAS_V1 repeats="
+                    + Repeats.ToString(CultureInfo.InvariantCulture)
+                    + " pairs="
+                    + Pairs.ToString(CultureInfo.InvariantCulture)
+                    + " biasLog="
+                    + mean.ToString("0.000000", CultureInfo.InvariantCulture)
+                    + " monteCarloStandardError="
+                    + monteCarloStandardError.ToString("0.000000", CultureInfo.InvariantCulture)
+                    + " estimateSd="
+                    + estimateSd.ToString("0.000000", CultureInfo.InvariantCulture)
+                    + " expectedSd="
+                    + expectedSd.ToString("0.000000", CultureInfo.InvariantCulture)
+                    + " meanHalfWidth95="
+                    + meanHalfWidth.ToString("0.000000", CultureInfo.InvariantCulture)
+                    + " expectedHalfWidth95="
+                    + expectedHalfWidth.ToString("0.000000", CultureInfo.InvariantCulture)
+            );
+
+            Assert.That(Math.Abs(mean), Is.LessThanOrEqualTo(4 * monteCarloStandardError), "A/A bias must stay within four Monte Carlo standard errors");
+            Assert.That(estimateSd, Is.EqualTo(expectedSd).Within(0.15 * expectedSd), "Estimate precision must match the paired-noise model");
+            Assert.That(meanHalfWidth, Is.EqualTo(expectedHalfWidth).Within(0.15 * expectedHalfWidth), "Mean interval half-width must match the paired-noise model");
+        }
+
         private static double Measure(Random random, double effect)
+        {
+            double mean = MeasurePoint(random, effect, out double standardError);
+            return mean - OneSidedT * standardError;
+        }
+
+        private static double MeasurePoint(Random random, double effect, out double standardError)
         {
             double sum = 0;
             double sumSquares = 0;
@@ -88,7 +141,8 @@ namespace DxMessaging.Tests.Runtime.OpenLoop
             }
             double mean = sum / Pairs;
             double variance = Math.Max(0, (sumSquares - Pairs * mean * mean) / (Pairs - 1));
-            return mean - OneSidedT * Math.Sqrt(variance / Pairs);
+            standardError = Math.Sqrt(variance / Pairs);
+            return mean;
         }
 
         private static bool LowerBoundExcludesOne(double lowerBound)
