@@ -156,7 +156,8 @@ of retaining the old fallback. Resource assets remain valid across reset. See [s
 ### Opt in to emission call sites
 
 DxMessaging 4.0 leaves emission stack capture off by default. If your diagnostic workflow uses call sites, enable **Capture Emission Stack Traces** in **Project Settings > Wallstop
-Studios > DxMessaging**. For a capture controlled by code, set `IMessageBus.GlobalDiagnosticsStackTraces` to `true` while tracing and restore its previous value when finished.
+Studios > DxMessaging**. For code-controlled captures, set `IMessageBus.GlobalDiagnosticsStackTraces` to `true` while tracing. Use one owner to coordinate overlapping captures and
+restore the previous value after the last capture ends.
 
 Keep bus or token diagnostics enabled for the records you need. The setting captures call sites for subsequent records. Limit capture to your investigation because each recorded
 stack adds work and allocations. See [emission-site capture](diagnostics.md#emission-site-capture) for the Message Monitor and Flow Graph controls.
