@@ -155,7 +155,7 @@ jobs:
           set_output docs \
             "(^docs/|^mkdocs\.yml$|^requirements-docs\.txt$|$ci_workflow)"
           set_output docs_links \
-            "(\.md$|\.markdown$|^docs/|^\.lychee\.toml$|^\.github/scripts/check-markdown-links\.ps1$|^\.github/actions/install-pinned-lychee/action\.yml$|$ci_workflow)"
+            "(\.md$|\.markdown$|^docs/|^\.lychee\.toml$|^\.github/scripts/check-markdown-links\.py$|^\.github/actions/install-pinned-lychee/action\.yml$|$ci_workflow)"
           # Each managed suite follows its actual inputs. Pure documentation must not run runtime retention matrices.
           set_output dotnet \
             "(^SourceGenerators/|^Editor/Analyzers/(BaseCallIlInspector|BaseCallLogMessageParser|BaseCallReportAggregator|BaseCallTypeScannerCore)\.cs$|^Runtime/Analyzers/|^Runtime/Attributes/|^\.net-attributes/|^\.nuget-tests/|\.csproj$|\.props$|\.targets$|(^|/)global\.json$|(^|/)\.editorconfig$|^\.config/dotnet-tools\.json$|^\.github/analyzers/|$ci_workflow)"
@@ -1142,10 +1142,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install uv for the Markdown link-text check
+        if: ${{ needs.changes.outputs.docs_links != 'false' }}
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Check markdown link text is human-readable
         if: ${{ needs.changes.outputs.docs_links != 'false' }}
-        shell: pwsh
-        run: ./.github/scripts/check-markdown-links.ps1 -Root .
+        run: uv run --offline --no-project python3 .github/scripts/check-markdown-links.py --root .
 
       - name: Collect tracked docs
         if: ${{ needs.changes.outputs.docs_links != 'false' }}
