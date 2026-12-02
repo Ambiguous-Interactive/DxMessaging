@@ -213,6 +213,28 @@ namespace DxMessaging.Tests.Runtime.Core
             map.Clear();
             return (removedReference, clearedReference);
         }
+
+        [Test]
+        public void OverwriteScrubsTheReplacedValue()
+        {
+            WeakReference replaced = StoreThenOverwrite();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.IsFalse(replaced.IsAlive, "Overwriting an existing key must release the replaced value.");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference StoreThenOverwrite()
+        {
+            IntKeyMap<object> map = new();
+            object original = new();
+            WeakReference originalReference = new(original);
+            map[7] = original;
+            map[7] = new object();
+            return originalReference;
+        }
 #endif
 
         [Test]
