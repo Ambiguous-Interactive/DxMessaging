@@ -3,6 +3,7 @@
 import subprocess
 import sys
 import unittest
+from codecs import BOM_UTF8
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -41,7 +42,8 @@ class MarkdownLinkTextTests(unittest.TestCase):
         result = self.run_checker(
             {
                 "PAGE.MD": "Title\n[docs/raw](raw.md?param=1#anchor)\n",
-                "encoded.md": "\ufeffTitle\n[encoded name.md](encoded%20name.md)\n",
+                "encoded.md": BOM_UTF8.decode()
+                + "Title\n[encoded name.md](encoded%20name.md)\n",
             }
         )
         self.assertEqual(result.returncode, 1, result.stderr)
