@@ -450,6 +450,33 @@ remote access.
 
 ## Evidence index
 
+### Process-cold launch distribution from source 02e14667
+
+Published and restored from GitHub on 2026-12-02. Revision 1 retains three independent Standalone IL2CPP process-cold launches from the licensed Unity 6000.6.0f1 lane added for
+issue #512. Each retained result XML contains one canonical first-dispatch marker; the distribution summary is recomputed from those markers rather than trusted.
+
+| Field                                  | Value                                                                                                                                                                                                                                                       |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Experiment                             | `process-cold-launch-distribution-6000.6.0f1`, revision `1`                                                                                                                                                                                                 |
+| Artifact class / reducer               | `process-cold-launches` / `process-cold-launches-v1`                                                                                                                                                                                                        |
+| Measured source                        | `02e14667795bfe70e0ab126b850fde083f681af9` (PR #905 head)                                                                                                                                                                                                   |
+| Verifier commit / immutable tag target | `8125a9361ec23b846a229b9ebf443b6b0d3c44da`                                                                                                                                                                                                                  |
+| Manifest SHA-256                       | `7c5baf52337b47ce823a800cdd02eb3ce46e478f27ef73e33c5541defe38425a`                                                                                                                                                                                          |
+| Archive SHA-256                        | `62500b67fc5fe8628e8b5b17441817474e5447349c67eff47c29d3efbe98b70e`                                                                                                                                                                                          |
+| Bundle digest                          | `0684b370688ff4e5c19e1b99201c46e50d302e2dcba7bc62e0e2fa2badb70f30`                                                                                                                                                                                          |
+| Release                                | [Immutable process-cold packet](https://github.com/Ambiguous-Interactive/DxMessaging/releases/tag/perf-evidence-process-cold-launch-distribution-6000.6.0f1-r1-7c5baf52)                                                                                    |
+| Release / asset IDs                    | `465665592` / `819980198`                                                                                                                                                                                                                                   |
+| Exact asset                            | [process-cold-launch-distribution-6000.6.0f1-r1.tar.gz](https://github.com/Ambiguous-Interactive/DxMessaging/releases/download/perf-evidence-process-cold-launch-distribution-6000.6.0f1-r1-7c5baf52/process-cold-launch-distribution-6000.6.0f1-r1.tar.gz) |
+| Asset bytes                            | `2382`                                                                                                                                                                                                                                                      |
+| Publication readback                   | `draft=false`, `prerelease=true`, `immutable=true`; tag resolves to the verifier commit; the asset digest matches the archive SHA-256                                                                                                                       |
+| Draft download                         | Authenticated download of the complete draft asset matched the recorded digest and replayed before publication                                                                                                                                              |
+| Independent restore                    | Fresh remote clone at the verifier tag; `npm ci --ignore-scripts`; anonymous public download HTTP 200; archive, manifest and inventory verified; `process-cold-launches-v1` replayed exactly                                                                |
+| Verifier result                        | `verify=0`, `replay=0`; clean checkout before and after                                                                                                                                                                                                     |
+
+The three first-dispatch observations are 3836, 4038 and 3943 ticks at 10 MHz. The descriptive median is 3943 and the strict-upper p95 is 4038. The p99 and mean interval are null
+because three launches are below the fixed five-sample calibration minimum, so the status is `insufficient-samples`. This is a retained distribution from one source revision and
+one Unity version. It does not establish calibrated acceptance, cross-revision distribution, native reclamation, or a latency promotion verdict.
+
 ### Managed clock-fault identity text from source 7c9bec8a
 
 Published and restored from GitHub on 2026-11-15. Revision 1 retains 24 recorded fault-reference observations and 24 identity controls from the
