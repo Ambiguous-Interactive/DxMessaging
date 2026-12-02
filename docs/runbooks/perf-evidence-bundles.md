@@ -34,6 +34,7 @@ Each reducer accepts only its registered artifact class:
 | `open-loop-editor-capture`         | `open-loop-editor-capture-v1`         |
 | `editor-latency-clock-capture`     | `editor-latency-clock-capture-v1`     |
 | `managed-clock-fault-identity`     | `managed-clock-fault-identity-v1`     |
+| `process-cold-launches`            | `process-cold-launches-v1`            |
 
 Seal, verify, replay, and manifest writes reject a different class, even when its digest was recomputed. The paired screen retains the existing exploratory bracket decision. It
 does not supply confirmatory intervals, native binaries, or the full paired-throughput campaign contract. The SubUnsub class retains individual benchmark observations, including
@@ -98,6 +99,22 @@ The Editor clock class requires exactly seven text files: `clock-environment.jso
 sidecars. The strict environment descriptor selects either the single-pair or batched clock control. The reducer binds source commit and run GUID, requires terminal clean-scene
 capture, rederives all ticks and descriptive summaries from the raw result, and rejects a retained replay that differs. These controls measure Editor Mono timer behavior only.
 Batched elapsed time includes loop and checksum work; neither control establishes individual player p99 resolution or IL2CPP cost.
+
+The process-cold class requires exactly `distribution.json` and one `build-NN/results.xml` per independent launch, from one to five launches. The reducer requires schema version 4,
+the manifest source commit, one Unity version, the fixed five-sample calibration minimum, ordered launch indices, one frequency cohort, and a canonical timing marker in each
+retained result. It recomputes the median (flooring the two-middle midpoint for an even launch count), strict-upper p95, p99 and mean interval from the raw ticks and rejects a
+retained summary that differs. `observationSha256` binds the canonical `DXM_PROCESS_COLD_FIRST_DISPATCH_V1` marker line, not the whole result file. The upload redactor runs after
+aggregation and may rewrite addresses or host names outside the marker; binding the observation instead of the file keeps the retained distribution replayable while still detecting
+any changed timing value. The normalized result keeps every launch's ticks and observation hash. Below five launches, p99 and the mean interval are explicitly null and the status
+is `insufficient-samples`. This class is descriptive and does not establish calibrated acceptance, cross-revision distribution, or a promotion verdict; those remain #512/#510 work.
+
+The queued-family rule lives in `scripts/unity/reduce_queued_latency_sessions.py` rather than the bundle registry because no queued multi-session bundle has been captured yet. It
+requires one complete host-stable player session as the replication unit, unique session identities, one player-build and profile/experiment provenance cohort, one clock-frequency
+cohort, explicit offered/completed/dropped counts where completed plus dropped equals offered, and ordered `p50Ticks <= p95Ticks <= p99Ticks`. It reduces the session-level p99
+distribution with the maintained strict-upper empirical convention and exact equal-tail binomial rank bounds. Session IDs and hashes are caller declarations, not proof of
+independence; the output records `rankBoundAssumptions=iid-independent-units-unverified` and `independenceEvidence=unverified-caller-declared-session-ids`, and a finite interval
+stays conditional with an `N/A` overall verdict. The message-level values stay descriptive, pooled-message inference is rejected, the p99 interval stays `N/A` below the first
+finite two-sided rank count (368 sessions), and the overall verdict stays `N/A` until #510 calibrates independence and precision.
 
 Paths are POSIX-relative. The sealer rejects absolute paths, drive letters, backslashes, traversal, Windows-forbidden or reserved names, trailing spaces or dots, and names that
 collide after Unicode normalization and case folding. A bundle sealed on the Windows perf runner therefore verifies unchanged on a Linux or macOS reviewer machine.

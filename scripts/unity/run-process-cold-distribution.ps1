@@ -45,7 +45,8 @@ try {
         -OutputPath (Join-Path $ArtifactsPath 'distribution.json') `
         -SourceRevision $resolvedSourceRevision `
         -UnityVersion $UnityVersion `
-        -MinimumCalibratedSamples 5
+        -MinimumCalibratedSamples 5 `
+        -RequireResultSources
 } catch {
     Write-Host "::error::Process-cold aggregation failed: $($_.Exception.Message)"
     throw

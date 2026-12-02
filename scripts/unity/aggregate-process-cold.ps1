@@ -5,7 +5,8 @@ param(
     [string]$OutputPath = '',
     [string]$SourceRevision = '',
     [string]$UnityVersion = '',
-    [ValidateRange(1, 100)][int]$MinimumCalibratedSamples = 5
+    [ValidateRange(1, 100)][int]$MinimumCalibratedSamples = 5,
+    [switch]$RequireResultSources
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +29,7 @@ foreach ($resultFile in $resultFiles) {
     $sources += [pscustomobject]@{ Path = $resultFile; Kind = 'result' }
 }
 
-$pattern = '^DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=(\d+) frequency=(\d+) launchIndex=(\d+) launchCount=(\d+)$'
+$pattern = '^DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=(0|[1-9][0-9]*) frequency=(0|[1-9][0-9]*) launchIndex=(0|[1-9][0-9]*) launchCount=(0|[1-9][0-9]*)$'
 $samples = @()
 $seen = @{}
 foreach ($source in $sources) {
@@ -95,6 +96,16 @@ if ($frequencies.Count -ne 1) {
 if (@($launchIndices | Select-Object -Unique).Count -ne $launchIndices.Count) {
     throw 'Process-cold observations contain duplicate launch indices.'
 }
+if ($RequireResultSources) {
+    foreach ($sample in $samples) {
+        $segments = @($sample.Log.Replace('\', '/') -split '/')
+        $relative = if ($segments.Count -lt 2) { '' } else { $segments[-2..-1] -join '/' }
+        $expected = 'build-{0:D2}/results.xml' -f $sample.LaunchIndex
+        if ($relative -cne $expected) {
+            throw "Process-cold observation source must be ${expected}: $($sample.Log)"
+        }
+    }
+}
 if ($launchIndices.Count -ne $launchCounts[0]) {
     throw "Expected $($launchCounts[0]) process-cold observations, found $($launchIndices.Count)."
 }
@@ -105,20 +116,27 @@ if (($expectedIndices -join ',') -ne ($actualIndices -join ',')) {
 }
 
 $sorted = @($samples | Sort-Object -Property Ticks)
-$sourceHashes = @{}
-foreach ($sample in $samples) {
-    if (-not $sourceHashes.ContainsKey($sample.Log)) {
-        $sourceHashes[$sample.Log] = (Get-FileHash -LiteralPath $sample.Log -Algorithm SHA256).Hash.ToLowerInvariant()
+function Get-Sha256Hex([byte[]]$bytes) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hash = $sha.ComputeHash($bytes)
+    } finally {
+        $sha.Dispose()
     }
+    return (($hash | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+function Get-ObservationSha256([long]$ticks, [long]$frequency, [int]$launchIndex, [int]$launchCount) {
+    $canonical = "DXM_PROCESS_COLD_FIRST_DISPATCH_V1 firstDispatchTicks=$ticks frequency=$frequency launchIndex=$launchIndex launchCount=$launchCount"
+    return Get-Sha256Hex ([System.Text.Encoding]::UTF8.GetBytes($canonical))
 }
 $rawObservations = @(
     $samples | Sort-Object -Property LaunchIndex | ForEach-Object {
         [ordered]@{
-            launchIndex         = $_.LaunchIndex
-            firstDispatchTicks  = $_.Ticks
-            frequency           = $_.Frequency
-            source              = $_.Log
-            sourceSha256        = $sourceHashes[$_.Log]
+            launchIndex        = $_.LaunchIndex
+            firstDispatchTicks = $_.Ticks
+            frequency          = $_.Frequency
+            source             = $_.Log
+            observationSha256  = Get-ObservationSha256 $_.Ticks $_.Frequency $_.LaunchIndex $_.LaunchCount
         }
     }
 )
@@ -126,7 +144,7 @@ $middle = [int][Math]::Floor($sorted.Count / 2)
 $median = if (($sorted.Count % 2) -eq 1) {
     $sorted[$middle].Ticks
 } else {
-    $sorted[$middle - 1].Ticks + [long](($sorted[$middle].Ticks - $sorted[$middle - 1].Ticks) / 2)
+    $sorted[$middle - 1].Ticks + [long][Math]::Floor(($sorted[$middle].Ticks - $sorted[$middle - 1].Ticks) / 2)
 }
 $rank = [int][Math]::Floor((95 * $sorted.Count + 99) / 100) - 1
 if ($rank -lt 0) { $rank = 0 }
@@ -159,7 +177,7 @@ if ($calibrated) {
 }
 
 $result = [ordered]@{
-    schemaVersion           = 3
+    schemaVersion           = 4
     sourceRevision          = $SourceRevision
     unityVersion            = $UnityVersion
     sampleCount             = $sorted.Count
