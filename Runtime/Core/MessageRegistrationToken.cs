@@ -2096,6 +2096,34 @@ namespace DxMessaging.Core
             RemoveRegistrationState(handle);
         }
 
+        /// <summary>
+        /// Research prototype for #502: removes a batch of registrations only when every
+        /// handle is currently live or retains an orphan deregistration. The validation pass
+        /// runs before any deregistration callback, so a stale or foreign handle leaves the
+        /// whole batch untouched. A callback exception propagates and retains the remaining
+        /// handles and pending cleanup for retry, matching <see cref="RemoveRegistration"/>.
+        /// </summary>
+        /// <param name="handles">Handles belonging to this token.</param>
+        /// <returns><c>true</c> when every handle was live or orphaned and was removed; otherwise <c>false</c>.</returns>
+        internal bool TryRemoveRegistrations(ReadOnlySpan<MessageRegistrationHandle> handles)
+        {
+            for (int index = 0; index < handles.Length; ++index)
+            {
+                MessageRegistrationHandle handle = handles[index];
+                if (!TryGetSlot(handle.Slot, handle.Id, out _) && (_orphanDeregistrations == null || !_orphanDeregistrations.ContainsKey(handle)))
+                {
+                    return false;
+                }
+            }
+
+            for (int index = 0; index < handles.Length; ++index)
+            {
+                RemoveRegistration(handles[index]);
+            }
+
+            return true;
+        }
+
         /// <summary>Retries cleanup retained after its original staging slot was removed.</summary>
         private void RemoveOrphanDeregistration(MessageRegistrationHandle handle)
         {

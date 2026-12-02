@@ -329,6 +329,101 @@ namespace DxMessaging.Tests.Runtime.Core
             Assert.LessOrEqual(size, 16, "The #502 opaque handle must stay at or below the current 16-byte budget.");
         }
 
+        [Test]
+        public void BatchRemovalRejectsForeignHandleWithoutMutating()
+        {
+            BusType firstBus = new() { DiagnosticsMode = false };
+            BusType secondBus = new() { DiagnosticsMode = false };
+            using LeakWatcher firstWatcher = new(firstBus, label: nameof(BatchRemovalRejectsForeignHandleWithoutMutating));
+            using LeakWatcher secondWatcher = new(secondBus, label: nameof(BatchRemovalRejectsForeignHandleWithoutMutating));
+            MessageHandler firstHandler = new(new InstanceId(OwnerOne), firstBus) { active = true };
+            MessageHandler secondHandler = new(new InstanceId(OwnerTwo), secondBus) { active = true };
+            int firstCalls = 0;
+            int secondCalls = 0;
+
+            using MessageRegistrationToken firstToken = MessageRegistrationToken.Create(firstHandler, firstBus);
+            firstToken.DiagnosticMode = false;
+            firstToken.Enable();
+            using MessageRegistrationToken secondToken = MessageRegistrationToken.Create(secondHandler, secondBus);
+            secondToken.DiagnosticMode = false;
+            secondToken.Enable();
+            MessageRegistrationHandle first = firstToken.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++firstCalls);
+            MessageRegistrationHandle foreign = secondToken.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++secondCalls);
+
+            Assert.IsFalse(firstToken.TryRemoveRegistrations(new[] { first, foreign }), "A foreign handle must invalidate the batch before any removal.");
+            Broadcast(firstBus);
+            Broadcast(secondBus);
+            Assert.AreEqual(1, firstCalls, "The rejected batch must leave the local registration live.");
+            Assert.AreEqual(1, secondCalls, "The rejected batch must not touch the foreign registration.");
+            Assert.AreEqual(1, firstBus.RegisteredUntargeted);
+            Assert.AreEqual(1, secondBus.RegisteredUntargeted);
+
+            Assert.IsTrue(firstToken.TryRemoveRegistrations(new[] { first }));
+            Broadcast(firstBus);
+            Broadcast(secondBus);
+            Assert.AreEqual(1, firstCalls);
+            Assert.AreEqual(2, secondCalls);
+            Assert.AreEqual(0, firstBus.RegisteredUntargeted);
+            Assert.AreEqual(1, secondBus.RegisteredUntargeted);
+        }
+
+        [Test]
+        public void BatchRemovalRejectsStaleHandleWithoutMutatingLiveReplacement()
+        {
+            BusType bus = new() { DiagnosticsMode = false };
+            using LeakWatcher watcher = new(bus, label: nameof(BatchRemovalRejectsStaleHandleWithoutMutatingLiveReplacement));
+            MessageHandler handler = new(new InstanceId(OwnerOne), bus) { active = true };
+            int calls = 0;
+
+            using MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
+            token.DiagnosticMode = false;
+            token.Enable();
+            MessageRegistrationHandle stale = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++calls);
+            token.RemoveRegistration(stale);
+            MessageRegistrationHandle fresh = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++calls);
+            Assert.AreEqual(stale.Slot, fresh.Slot, "The regression requires the recycled slot.");
+
+            Assert.IsFalse(token.TryRemoveRegistrations(new[] { fresh, stale }), "A stale handle must invalidate the batch before the live replacement is removed.");
+            Broadcast(bus);
+            Assert.AreEqual(1, calls, "The rejected batch must leave the live replacement dispatching.");
+            Assert.AreEqual(1, bus.RegisteredUntargeted);
+
+            Assert.IsTrue(token.TryRemoveRegistrations(new[] { fresh }));
+            Broadcast(bus);
+            Assert.AreEqual(1, calls);
+            Assert.AreEqual(0, bus.RegisteredUntargeted);
+        }
+
+        [Test]
+        public void BatchRemovalRemovesLiveHandlesAndRejectsReplay()
+        {
+            BusType bus = new() { DiagnosticsMode = false };
+            using LeakWatcher watcher = new(bus, label: nameof(BatchRemovalRemovesLiveHandlesAndRejectsReplay));
+            MessageHandler handler = new(new InstanceId(OwnerOne), bus) { active = true };
+            int firstCalls = 0;
+            int secondCalls = 0;
+            int thirdCalls = 0;
+
+            using MessageRegistrationToken token = MessageRegistrationToken.Create(handler, bus);
+            token.DiagnosticMode = false;
+            token.Enable();
+            MessageRegistrationHandle first = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++firstCalls, priority: 1);
+            MessageRegistrationHandle second = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++secondCalls, priority: 2);
+            MessageRegistrationHandle third = token.RegisterUntargeted<SimpleUntargetedMessage>((in SimpleUntargetedMessage _) => ++thirdCalls, priority: 3);
+
+            Assert.IsTrue(token.TryRemoveRegistrations(new[] { second, first, third }));
+            Broadcast(bus);
+            Assert.AreEqual(0, firstCalls);
+            Assert.AreEqual(0, secondCalls);
+            Assert.AreEqual(0, thirdCalls);
+            Assert.AreEqual(0, bus.RegisteredUntargeted);
+
+            Assert.IsFalse(token.TryRemoveRegistrations(new[] { second, first, third }), "A replay of a fulfilled batch must be rejected as stale.");
+            Broadcast(bus);
+            Assert.AreEqual(0, secondCalls);
+            Assert.AreEqual(0, bus.RegisteredUntargeted);
+        }
+
         private static void Broadcast(BusType bus)
         {
             SimpleUntargetedMessage message = new();
