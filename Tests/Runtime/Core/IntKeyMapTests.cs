@@ -2,6 +2,8 @@ namespace DxMessaging.Tests.Runtime.Core
 {
     using System;
     using System.Collections.Generic;
+    using System.Reflection;
+    using System.Runtime.CompilerServices;
     using DxMessaging.Core.DataStructure;
     using NUnit.Framework;
 #if !UNITY_2021_3_OR_NEWER
@@ -181,6 +183,60 @@ namespace DxMessaging.Tests.Runtime.Core
             map[-9] = first;
             Assert.IsTrue(map.TryGetValue(-9, out object reused), "Cleared storage should accept a new key.");
             Assert.AreSame(first, reused, "Cleared storage should remain reusable.");
+        }
+
+#if !UNITY_2021_3_OR_NEWER
+        [Test]
+        public void ClearAndRemoveScrubManagedReferences()
+        {
+            (IntKeyMap<object> removedMap, WeakReference removed) = StoreThenModify(static map => Assert.IsTrue(map.Remove(1)));
+            (IntKeyMap<object> clearedMap, WeakReference cleared) = StoreThenModify(static map => map.Clear());
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.IsFalse(removed.IsAlive, "Remove must release the value while the map is still live.");
+            Assert.IsFalse(cleared.IsAlive, "Clear must release the value while the map is still live.");
+            GC.KeepAlive(removedMap);
+            GC.KeepAlive(clearedMap);
+        }
+
+        [Test]
+        public void OverwriteScrubsTheReplacedValue()
+        {
+            (IntKeyMap<object> map, WeakReference replaced) = StoreThenModify(static map => map[1] = new object());
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.IsFalse(replaced.IsAlive, "Overwrite must release the replaced value while the map is still live.");
+            GC.KeepAlive(map);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static (IntKeyMap<object> map, WeakReference original) StoreThenModify(Action<IntKeyMap<object>> modify)
+        {
+            IntKeyMap<object> map = new();
+            object original = new();
+            WeakReference weak = new(original);
+            map[1] = original;
+            modify(map);
+            return (map, weak);
+        }
+#endif
+
+        [Test]
+        public void NextCapacityRejectsGrowthPastTheMaximum()
+        {
+            MethodInfo nextCapacity = typeof(IntKeyMap<object>).GetMethod("NextCapacity", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.IsNotNull(nextCapacity, "The map must retain its capacity-growth guard.");
+            Assert.AreEqual(1 << 30, (int)nextCapacity.Invoke(null, new object[] { 1 << 29 }), "The last growth step must reach the maximum capacity.");
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => nextCapacity.Invoke(null, new object[] { 1 << 30 }),
+                "Growing past the maximum capacity must fail instead of overflowing the array length."
+            );
+            Assert.IsTrue(exception.InnerException is InvalidOperationException, "The guard must report its maximum-capacity contract.");
         }
 
         [Test]
