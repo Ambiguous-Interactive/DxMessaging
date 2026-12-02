@@ -1,6 +1,7 @@
 namespace DxMessaging.Core
 {
     using System;
+    using System.Buffers;
     using System.Collections.Generic;
     using System.Runtime.CompilerServices;
     using System.Runtime.ExceptionServices;
@@ -2147,37 +2148,45 @@ namespace DxMessaging.Core
                 return 0;
             }
 
-            UntargetedRegistration<T>[] registrations = new UntargetedRegistration<T>[handlers.Length];
-            for (int index = 0; index < handlers.Length; ++index)
-            {
-                registrations[index] = new UntargetedRegistration<T>(this, RegistrationKind.UntargetedHandlerFast, handlers[index], priority);
-            }
-            if (_enabled)
-            {
-                for (int index = 0; index < registrations.Length; ++index)
-                {
-                    registrations[index].Validate();
-                }
-            }
-
-            int registered = 0;
+            UntargetedRegistration<T>[] registrations = ArrayPool<UntargetedRegistration<T>>.Shared.Rent(handlers.Length);
             try
             {
-                for (; registered < registrations.Length; ++registered)
+                for (int index = 0; index < handlers.Length; ++index)
                 {
-                    destination[registered] = InternalRegister(registrations[registered]);
+                    registrations[index] = new UntargetedRegistration<T>(this, RegistrationKind.UntargetedHandlerFast, handlers[index], priority);
                 }
-            }
-            catch
-            {
-                for (int index = 0; index < registered; ++index)
+                if (_enabled)
                 {
-                    RemoveRegistration(destination[index]);
+                    for (int index = 0; index < handlers.Length; ++index)
+                    {
+                        registrations[index].Validate();
+                    }
                 }
-                throw;
-            }
 
-            return registered;
+                int registered = 0;
+                try
+                {
+                    for (; registered < handlers.Length; ++registered)
+                    {
+                        destination[registered] = InternalRegister(registrations[registered]);
+                    }
+                }
+                catch
+                {
+                    for (int index = 0; index < registered; ++index)
+                    {
+                        RemoveRegistration(destination[index]);
+                    }
+                    throw;
+                }
+
+                return registered;
+            }
+            finally
+            {
+                Array.Clear(registrations, 0, handlers.Length);
+                ArrayPool<UntargetedRegistration<T>>.Shared.Return(registrations);
+            }
         }
 
         /// <summary>Retries cleanup retained after its original staging slot was removed.</summary>
