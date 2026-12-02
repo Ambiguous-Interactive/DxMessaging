@@ -1,13 +1,57 @@
 {
   "UNITY_LOCK_WINDOWS": [
-    ["unity-tests.yml", "unity-tests", "Run Unity Test Runner", true],
-    ["unity-tests.yml", "process-cold", "Run process-cold distribution", false, 420],
-    ["unity-benchmarks.yml", "benchmarks", "Run Unity Test Runner", true],
-    ["release.yml", "unity-checks", "Run Unity Test Runner", true],
-    ["perf-numbers.yml", "perf-benchmarks", "Run Unity Test Runner", true],
-    ["runner-bootstrap.yml", "shipping-editor-verification", "Run shipping Editor and sample tests", false, 600],
-    ["runner-bootstrap.yml", "pilot-contract-smoke", "Build and run pilot comparison contracts or calibration", false, 600],
-    ["runner-bootstrap.yml", "native-sdk-floor", "Run Unity native SDK floor contracts", false, 600]
+    [
+      "unity-tests.yml",
+      "unity-tests",
+      "Run Unity Test Runner",
+      true
+    ],
+    [
+      "unity-tests.yml",
+      "process-cold",
+      "Run process-cold distribution",
+      false,
+      420
+    ],
+    [
+      "unity-benchmarks.yml",
+      "benchmarks",
+      "Run Unity Test Runner",
+      true
+    ],
+    [
+      "release.yml",
+      "unity-checks",
+      "Run Unity Test Runner",
+      true
+    ],
+    [
+      "perf-numbers.yml",
+      "perf-benchmarks",
+      "Run Unity Test Runner",
+      true
+    ],
+    [
+      "runner-bootstrap.yml",
+      "shipping-editor-verification",
+      "Run shipping Editor and sample tests",
+      false,
+      600
+    ],
+    [
+      "runner-bootstrap.yml",
+      "pilot-contract-smoke",
+      "Build and run pilot comparison contracts or calibration",
+      false,
+      600
+    ],
+    [
+      "runner-bootstrap.yml",
+      "native-sdk-floor",
+      "Run Unity native SDK floor contracts",
+      false,
+      600
+    ]
   ],
   "UNITY_EDITOR_PROFILES": {
     "unity-tests.yml": "${{ fromJSON('{\"editmode\":\"EditorOnly\",\"playmode\":\"EditorOnly\",\"standalone\":\"StandaloneWindowsIl2Cpp\"}')[matrix.test-mode] }}",
@@ -17,20 +61,73 @@
     "runner-bootstrap.yml": "StandaloneWindowsIl2Cpp"
   },
   "UNITY_EDITOR_CONSUMERS": [
-    ["unity-tests.yml", "unity-tests", ["run_editmode", "run_playmode", "run_standalone", "run_shipping"]],
-    ["unity-tests.yml", "process-cold", ["run_process_cold"]],
-    ["unity-benchmarks.yml", "benchmarks", ["run_tests"]],
-    ["release.yml", "unity-checks", ["run_tests"]],
-    ["perf-numbers.yml", "perf-benchmarks", ["run_allocation_contracts", "run_tests"]],
-    ["runner-bootstrap.yml", "shipping-editor-verification", ["run_editor"]],
-    ["runner-bootstrap.yml", "pilot-contract-smoke", ["run_contracts"]],
-    ["runner-bootstrap.yml", "native-sdk-floor", ["run_sdk_floor"]]
+    [
+      "unity-tests.yml",
+      "unity-tests",
+      [
+        "run_editmode",
+        "run_playmode",
+        "run_standalone",
+        "run_shipping"
+      ]
+    ],
+    [
+      "unity-tests.yml",
+      "process-cold",
+      [
+        "run_process_cold"
+      ]
+    ],
+    [
+      "unity-benchmarks.yml",
+      "benchmarks",
+      [
+        "run_tests"
+      ]
+    ],
+    [
+      "release.yml",
+      "unity-checks",
+      [
+        "run_tests"
+      ]
+    ],
+    [
+      "perf-numbers.yml",
+      "perf-benchmarks",
+      [
+        "run_allocation_contracts",
+        "run_tests"
+      ]
+    ],
+    [
+      "runner-bootstrap.yml",
+      "shipping-editor-verification",
+      [
+        "run_editor"
+      ]
+    ],
+    [
+      "runner-bootstrap.yml",
+      "pilot-contract-smoke",
+      [
+        "run_contracts"
+      ]
+    ],
+    [
+      "runner-bootstrap.yml",
+      "native-sdk-floor",
+      [
+        "run_sdk_floor"
+      ]
+    ]
   ],
   "DOCS_ONLY_PATH_IGNORES": [
     "docs/**",
     ".docs-tests/**",
     ".devcontainer/**",
     ".github/ISSUE_TEMPLATE/**",
+    ".github/merge-policy-attestation.json",
     "scripts/llm/**",
     "scripts/wiki/**",
     "scripts/__tests__/llm-harness.test.js",
@@ -53,25 +150,73 @@
     "requirements-brand.txt"
   ],
   "STATIC_CHILD_JOBS": [
-    ["actionlint", "actionlint"],
-    ["markdownlint", "markdown"],
-    ["csharpier", "csharpier"],
-    ["dotnet", "dotnet"],
-    ["docs-dotnet", "docs_dotnet"],
-    ["runtime-dotnet", "runtime_dotnet"],
-    ["json-format", "json"],
-    ["spellcheck", "spellcheck"],
-    ["validate-banner", "banner"],
-    ["validate-llms-txt", "llms"],
-    ["yaml-format-lint", "yaml"],
-    ["script-tests", "scripts"],
-    ["validate-docs", "docs"],
-    ["lint-doc-links", "docs_links"]
+    [
+      "actionlint",
+      "actionlint"
+    ],
+    [
+      "markdownlint",
+      "markdown"
+    ],
+    [
+      "csharpier",
+      "csharpier"
+    ],
+    [
+      "dotnet",
+      "dotnet"
+    ],
+    [
+      "docs-dotnet",
+      "docs_dotnet"
+    ],
+    [
+      "runtime-dotnet",
+      "runtime_dotnet"
+    ],
+    [
+      "json-format",
+      "json"
+    ],
+    [
+      "spellcheck",
+      "spellcheck"
+    ],
+    [
+      "validate-banner",
+      "banner"
+    ],
+    [
+      "validate-llms-txt",
+      "llms"
+    ],
+    [
+      "yaml-format-lint",
+      "yaml"
+    ],
+    [
+      "script-tests",
+      "scripts"
+    ],
+    [
+      "validate-docs",
+      "docs"
+    ],
+    [
+      "lint-doc-links",
+      "docs_links"
+    ]
   ],
   "CORRECTNESS_CATEGORY_FILTERS": {
-    "editmode": ["!(Stress|Performance|Allocation|MemoryReclaim|UnityRuntime|PerfBench|PerfGate|PerfBaseline)"],
-    "playmode": ["!(Stress|Performance|Allocation|MemoryReclaim|PerfBench|PerfGate|PerfBaseline)"],
-    "standalone": ["!(Stress|Performance|Allocation|MemoryReclaim|PerfBench|PerfGate|PerfBaseline)"]
+    "editmode": [
+      "!(Stress|Performance|Allocation|MemoryReclaim|UnityRuntime|PerfBench|PerfGate|PerfBaseline)"
+    ],
+    "playmode": [
+      "!(Stress|Performance|Allocation|MemoryReclaim|PerfBench|PerfGate|PerfBaseline)"
+    ],
+    "standalone": [
+      "!(Stress|Performance|Allocation|MemoryReclaim|PerfBench|PerfGate|PerfBaseline)"
+    ]
   },
   "STATIC_SCRIPT_INPUTS": [
     ".llm/index.md",
