@@ -45,9 +45,6 @@ def raise_walk_error(error: OSError) -> None:
 
 
 def markdown_files(root: Path) -> Iterator[Path]:
-    if any(part.casefold() in EXCLUDED for part in root.parts):
-        return
-
     for directory, children, filenames in os.walk(root, onerror=raise_walk_error):
         children[:] = sorted(
             child

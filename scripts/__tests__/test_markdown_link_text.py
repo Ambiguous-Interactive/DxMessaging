@@ -14,14 +14,15 @@ CHECKER = REPOSITORY / ".github/scripts/check-markdown-links.py"
 class MarkdownLinkTextTests(unittest.TestCase):
     def run_checker(self, files: dict[str, str]) -> subprocess.CompletedProcess[str]:
         with TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory) / "Temp" / "repo"
+            root.mkdir(parents=True)
             for name, text in files.items():
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8")
 
             return subprocess.run(
-                [sys.executable, str(CHECKER), "--root", directory],
+                [sys.executable, str(CHECKER), "--root", str(root)],
                 capture_output=True,
                 check=False,
                 text=True,
@@ -65,6 +66,7 @@ class MarkdownLinkTextTests(unittest.TestCase):
                 ".hidden.md": "Title\n[excluded.md](ignored.md)\n",
                 "LiBrArY/ignored.md": "Title\n[excluded.md](ignored.md)\n",
                 "node_modules/vendor.md": "Title\n[excluded.md](ignored.md)\n",
+                "Temp/ignored.md": "Title\n[excluded.md](ignored.md)\n",
             }
         )
         self.assertEqual(result.returncode, 0, result.stderr)
