@@ -113,6 +113,7 @@
     <Compile Include="../Tests/Runtime/Core/InstanceIdDataContractTests.cs" Link="InstanceIdDataContractTests.cs" />
     <Compile Include="../Tests/Runtime/Core/MessageRegistrationLeaseTests.cs" Link="MessageRegistrationLeaseTests.cs" />
     <Compile Include="../Tests/Runtime/Core/TokenDisposeReuseTests.cs" Link="TokenDisposeReuseTests.cs" />
+    <Compile Include="../Tests/Runtime/Core/RegistrationHandleOwnershipTests.cs" Link="RegistrationHandleOwnershipTests.cs" />
     <Compile Include="../Tests/Runtime/Core/TokenInterceptorBusRoutingTests.cs" Link="TokenInterceptorBusRoutingTests.cs" />
     <Compile Include="../Tests/Runtime/Core/TokenPostProcessorBusRoutingTests.cs" Link="TokenPostProcessorBusRoutingTests.cs" />
     <Compile Include="../Tests/Runtime/Core/RegistrationLeakAccountingTests.cs" Link="RegistrationLeakAccountingTests.cs" />
