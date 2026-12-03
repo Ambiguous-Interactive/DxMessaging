@@ -102,7 +102,8 @@ jobs:
           # when certain file types don't exist or aren't accessible in this checkout context
           # yaml excluded: dotfiles (.pre-commit-config.yaml) match git ls-files but not git add globs
           for ext in cs md json asmdef yml; do
-            if git ls-files "*.$ext" "**/*.$ext" | grep -q .; then
+            tracked_files="$(git ls-files -- "*.$ext" "**/*.$ext")"
+            if [[ -n "$tracked_files" ]]; then
               git add --renormalize -- "*.$ext" "**/*.$ext"
             fi
           done
@@ -226,7 +227,8 @@ jobs:
           # when certain file types don't exist or aren't accessible in this checkout context
           # yaml excluded: dotfiles (.pre-commit-config.yaml) match git ls-files but not git add globs
           for ext in cs md json asmdef yml; do
-            if git ls-files "*.$ext" "**/*.$ext" | grep -q .; then
+            tracked_files="$(git ls-files -- "*.$ext" "**/*.$ext")"
+            if [[ -n "$tracked_files" ]]; then
               git add --renormalize -- "*.$ext" "**/*.$ext"
             fi
           done

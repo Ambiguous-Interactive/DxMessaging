@@ -79,7 +79,7 @@ jobs:
           # default squash title).
           escaped_version="${version//./\\.}"
           if [ "${subject}" != "${expected}" ] \
-            && ! printf '%s\n' "${subject}" | grep -Eq "^release: v${escaped_version} \(#[0-9]+\)$"; then
+            && ! grep -Eq "^release: v${escaped_version} \(#[0-9]+\)$" <<< "${subject}"; then
             # The version is untagged and the subject is not the release
             # pattern. When the changelog documents the version this looks
             # like a release PR merged via merge-commit/rebase (the squash

@@ -23,7 +23,8 @@ Apply these requirements when using `git add --renormalize` in CI:
 # REQUIRED: Per-extension loop with existence check
 # yaml excluded: dotfiles match git ls-files but not git add globs
 for ext in cs md json asmdef yml; do
-  if git ls-files "*.$ext" "**/*.$ext" | grep -q .; then
+  tracked_files="$(git ls-files -- "*.$ext" "**/*.$ext")"
+  if [[ -n "$tracked_files" ]]; then
     git add --renormalize -- "*.$ext" "**/*.$ext"
   fi
 done

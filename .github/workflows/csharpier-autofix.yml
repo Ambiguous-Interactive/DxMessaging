@@ -55,7 +55,8 @@ jobs:
           # Renormalize each extension separately to avoid "pathspec did not match" failures
           # when certain file types don't exist or aren't accessible in this checkout context
           for ext in cs; do
-            if git ls-files "*.$ext" "**/*.$ext" | grep -q .; then
+            tracked_files="$(git ls-files -- "*.$ext" "**/*.$ext")"
+            if [[ -n "$tracked_files" ]]; then
               git add --renormalize -- "*.$ext" "**/*.$ext"
             fi
           done

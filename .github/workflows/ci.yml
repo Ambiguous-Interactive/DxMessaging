@@ -106,7 +106,7 @@ jobs:
             fi
           elif [ "${{ github.event_name }}" = "push" ]; then
             before="${{ github.event.before }}"
-            if [ -z "$before" ] || printf '%s' "$before" | grep -qE '^0+$'; then
+            if [ -z "$before" ] || grep -qE '^0+$' <<< "$before"; then
               emit_all
               exit 0
             fi
