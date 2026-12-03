@@ -352,11 +352,23 @@ test("script validators run once while script tests stay cross-platform", () => 
   assert.match(validators, /matrix\.os == 'ubuntu-latest'/);
   assert.match(validators, /\n        run: npm run validate:all\n/);
 });
-test("hosted banner generation and repository validation provision pinned uv first", () => {
+test("issue-template maintenance provisions pinned uv before generation and retry", () => {
+  const { steps } = readWorkflowDocument("post-merge-maintenance.yml").toJS().jobs.regenerate;
+  const setup = steps.find((step) => /^astral-sh\/setup-uv@/.test(step.uses ?? ""));
+  assert.match(setup?.uses ?? "", /^astral-sh\/setup-uv@[0-9a-f]{40}$/);
+  assert.match(setup.with?.version ?? "", /^\d+\.\d+\.\d+$/);
+  const consumers = steps.filter((step) =>
+    /npm run update:issue-template-versions\b/.test(step.run ?? "")
+  );
+  assert.equal(consumers.length, 2);
+  assert.ok(consumers.every((step) => steps.indexOf(setup) < steps.indexOf(step)));
+});
+
+test("hosted release generation and repository validation provision pinned uv first", () => {
   const consumers = [
     ["ci.yml", "script-tests", ["validate:all"]],
     ["ci.yml", "validate-banner", ["check:banner"]],
-    ["release-prepare.yml", "prepare", ["sync:banner", "validate:all"]],
+    ["release-prepare.yml", "prepare", ["sync:banner", "update:issue-template-versions", "validate:all"]],
     ["release.yml", "validate", ["validate:all"]]
   ];
   for (const [filename, job, commands] of consumers) {
