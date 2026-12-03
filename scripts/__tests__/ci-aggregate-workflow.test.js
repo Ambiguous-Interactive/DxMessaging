@@ -148,7 +148,7 @@ test("wiki sync deploys every admitted push and fails closed", () => {
   const admittedCases = {
     "docs-only": ["docs/guides/testing.md"],
     "transformer-only": ["scripts/wiki/transform-docs-to-wiki.js"],
-    "sidebar-only": ["scripts/wiki/generate-wiki-sidebar.js"],
+    "sidebar-only": ["scripts/wiki/generate_wiki_sidebar.py"],
     "workflow-only": [".github/workflows/sync-wiki.yml"],
     rename: ["docs/old-name.md", "docs/new-name.md"]
   };
@@ -162,6 +162,11 @@ test("wiki sync deploys every admitted push and fails closed", () => {
   assert.equal(validate.outputs, undefined, "the divergent deployment detector must stay removed");
   assert.equal(sync.needs, "validate", "validation failures must block deployment");
   assert.equal(sync.if, undefined, "admitted pushes and manual dispatches must always deploy");
+  const sidebar = sync.steps.findIndex((step) => step.name === "Generate sidebar");
+  assert.ok(sidebar > 0);
+  assert.match(sync.steps[sidebar - 1].uses ?? "", /^astral-sh\/setup-uv@[0-9a-f]{40}$/);
+  assert.match(sync.steps[sidebar - 1].with?.version ?? "", /^\d+\.\d+\.\d+$/);
+  assert.match(sync.steps[sidebar].run, /uv run .* python3 scripts\/wiki\/generate_wiki_sidebar\.py \.\.\/wiki/);
   assert.ok(
     validate.steps.every((step) => step.if === undefined),
     "every admitted run must execute validation"

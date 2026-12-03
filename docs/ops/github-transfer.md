@@ -53,7 +53,7 @@ After transfer, verify each surface points at the canonical repository:
 - `.github/release-drafter.yml` tag template
 - `.github/dependabot.yml` assignees, reviewers, and ownership routing
 - `scripts/update-llms-txt.js` and generated `llms.txt`
-- `scripts/wiki/generate-wiki-sidebar.js`
+- `scripts/wiki/generate_wiki_sidebar.py`
 - OpenUPM metadata
 - npm Trusted Publishing binding
 
