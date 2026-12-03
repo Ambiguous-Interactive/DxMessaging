@@ -36,7 +36,7 @@ jobs:
             exit 1
           fi
           tag="${GITHUB_REF_NAME}"
-          if ! printf '%s\n' "${tag}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if ! grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "${tag}"; then
             echo "::error::Release tags must use vX.Y.Z semver format."
             exit 1
           fi
@@ -1009,7 +1009,7 @@ jobs:
           published="$(gh release view "${tag}" --json assets --jq '.assets[].name')"
           missing=()
           for name in "${expected[@]}"; do
-            if ! printf '%s\n' "${published}" | grep -Fqx "${name}"; then
+            if ! grep -Fqx -- "${name}" <<< "${published}"; then
               missing+=("${name}")
             fi
           done

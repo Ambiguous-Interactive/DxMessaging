@@ -352,20 +352,28 @@ test("script validators run once while script tests stay cross-platform", () => 
   assert.match(validators, /matrix\.os == 'ubuntu-latest'/);
   assert.match(validators, /\n        run: npm run validate:all\n/);
 });
-test("repository validation has pinned uv on every hosted caller", () => {
+test("hosted banner generation and repository validation provision pinned uv first", () => {
   const consumers = [
-    ["ci.yml", "script-tests"],
-    ["release-prepare.yml", "prepare"],
-    ["release.yml", "validate"]
+    ["ci.yml", "script-tests", ["validate:all"]],
+    ["ci.yml", "validate-banner", ["check:banner"]],
+    ["release-prepare.yml", "prepare", ["sync:banner", "validate:all"]],
+    ["release.yml", "validate", ["validate:all"]]
   ];
-  for (const [filename, job] of consumers) {
+  for (const [filename, job, commands] of consumers) {
     const { steps } = readWorkflowDocument(filename).toJS().jobs[job];
-    const validation = steps.findIndex((step) => /^ *npm run validate:all$/m.test(step.run ?? ""));
-    assert.ok(validation > 0, filename);
-    const install = steps[validation - 1];
-    assert.match(install.uses ?? "", /^astral-sh\/setup-uv@[0-9a-f]{40}$/, filename);
-    assert.match(install.with?.version ?? "", /^\d+\.\d+\.\d+$/, filename);
-    assert.equal(install.if, steps[validation].if, filename);
+    const installs = steps.filter((step) => /^astral-sh\/setup-uv@/.test(step.uses ?? ""));
+    assert.equal(installs.length, 1, job);
+    const [install] = installs;
+    assert.match(install.uses, /^astral-sh\/setup-uv@[0-9a-f]{40}$/, job);
+    assert.match(install.with?.version ?? "", /^\d+\.\d+\.\d+$/, job);
+    for (const command of commands) {
+      const consumer = steps.find((step) =>
+        (step.run ?? "").split("\n").some((line) => line.trim() === `npm run ${command}`)
+      );
+      assert.ok(consumer, `${job} uses ${command}`);
+      assert.ok(steps.indexOf(install) < steps.indexOf(consumer), `${job} installs uv before ${command}`);
+      assert.equal(install.if, consumer.if, job);
+    }
   }
 });
 test("standalone static-check workflows are not reintroduced", () => {

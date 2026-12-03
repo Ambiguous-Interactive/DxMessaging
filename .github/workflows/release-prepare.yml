@@ -145,6 +145,12 @@ jobs:
           repository: ${{ github.repository }}
           token: ${{ github.token }}
 
+      - name: Install uv for repository checks
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Sync the version into generated files
         # The banner SVG and llms.txt both embed the package version, the
         # bug-report template's version dropdown is derived from it, and
@@ -161,12 +167,6 @@ jobs:
           npm run update:llms-txt
           npm run update:issue-template-versions
           npm run sync:upm-changelog
-
-      - name: Install uv for repository checks
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
-        with:
-          version: "0.13.10"
-          enable-cache: false
 
       - name: Validate the prepared tree
         run: |
