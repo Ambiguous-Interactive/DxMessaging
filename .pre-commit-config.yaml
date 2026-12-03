@@ -59,8 +59,8 @@ repos:
         description: Opinionated C# formatter. Restage files it rewrites.
       - id: sync-banner-version
         name: Sync banner version from package.json
-        entry: node scripts/sync-banner-version.js
-        language: system
+        entry: python scripts/sync_banner_version.py
+        language: python
         # The banner version is derived solely from package.json, so the hook
         # only needs to run when package.json or the banner itself is staged.
         files: (^package\.json$|^docs/images/DxMessaging-banner\.svg$)
@@ -151,11 +151,18 @@ repos:
         # tests stay in `npm test` so pre-push remains a fast backstop.
         entry: >-
           node --test scripts/lib/__tests__/lib.test.js scripts/__tests__/analyzer-runtime-placement.test.js scripts/__tests__/fix-csharp-underscore-methods.test.js
-          scripts/__tests__/package-script-contract.test.js scripts/__tests__/sync-banner-version.test.js scripts/__tests__/unity-perf.test.js
-          scripts/__tests__/validate-asmdef-references.test.js scripts/__tests__/validate-npm-meta.test.js scripts/__tests__/validate-unity-versions.test.js
-          scripts/wiki/__tests__/transform.test.js
+          scripts/__tests__/package-script-contract.test.js scripts/__tests__/unity-perf.test.js scripts/__tests__/validate-asmdef-references.test.js
+          scripts/__tests__/validate-npm-meta.test.js scripts/__tests__/validate-unity-versions.test.js scripts/wiki/__tests__/transform.test.js
         language: system
         pass_filenames: false
         files: '^(package\.json|Runtime/Analyzers/|Editor/.*\.asmdef|Editor/Analyzers/|Runtime/.*\.asmdef|SourceGenerators/|scripts/.*\.js)$'
+        stages:
+          - pre-push
+      - id: banner-script-tests
+        name: Run banner script tests
+        entry: python -m unittest discover -s scripts/__tests__ -p test_sync_banner_version.py
+        language: python
+        pass_filenames: false
+        files: '^(package\.json|docs/images/DxMessaging-banner\.svg|scripts/(sync_banner_version|__tests__/test_sync_banner_version)\.py)$'
         stages:
           - pre-push

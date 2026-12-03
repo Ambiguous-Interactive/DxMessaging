@@ -149,7 +149,7 @@ jobs:
           set_output actionlint \
             "(^\.github/workflows/|^\.github/actionlint\.yaml$|^\.github/unity-versions\.json$|^scripts/validate-unity-versions\.js$)"
           set_output banner \
-            "(^docs/images/DxMessaging-banner\.svg$|^scripts/sync-banner-version\.js$|^package\.json$|$ci_workflow)"
+            "(^docs/images/DxMessaging-banner\.svg$|^scripts/sync-banner-version\.js$|^scripts/sync_banner_version\.py$|^package\.json$|$ci_workflow)"
           set_output csharpier \
             "(\.cs$|^\.config/dotnet-tools\.json$|(^|/)\.csharpierrc[^/]*$|(^|/)\.csharpierignore$|(^|/)\.editorconfig$|$ci_workflow)"
           set_output docs \
@@ -768,6 +768,13 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26.13.1"
+
+      - name: Install uv for the banner check
+        if: ${{ needs.changes.outputs.banner != 'false' }}
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
 
       - name: Validate banner metadata
         if: ${{ needs.changes.outputs.banner != 'false' }}
