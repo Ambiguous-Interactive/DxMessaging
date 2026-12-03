@@ -56,7 +56,7 @@ function extractActionScript(actionPath) {
     .join("\n");
 }
 
-function runVerifyUnityResultsAction(resultsDir, resultsFile = "") {
+function runVerifyUnityResultsAction(resultsDir, resultsFile = "", requiredPassedCases = "") {
   const script = extractActionScript(VERIFY_ACTION_PATH);
   const scriptPath = path.join(resultsDir, "verify-unity-results.ps1");
   fs.writeFileSync(scriptPath, script, "utf8");
@@ -71,6 +71,7 @@ function runVerifyUnityResultsAction(resultsDir, resultsFile = "") {
         ...process.env,
         DXM_EXPECTED_EMPTY: "",
         DXM_RESULTS_FILE: resultsFile,
+        DXM_REQUIRED_PASSED_CASES: requiredPassedCases,
         DXM_RESULTS_DIR: resultsDir,
         DXM_RESULTS_LABEL: "Regression fixture"
       }
@@ -239,6 +240,40 @@ test("an exact Unity result file cannot be shadowed by nested NUnit XML", (t) =>
 
     const recursive = runVerifyUnityResultsAction(tempDir);
     assert.equal(recursive.status, 0, `${recursive.stdout}\n${recursive.stderr}`);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("required Unity cases each need one passing result", (t) => {
+  if (!HAS_PWSH) {
+    t.skip("PowerShell is not available");
+    return;
+  }
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "unity-required-cases-"));
+  const resultFile = path.join(tempDir, "results.xml");
+  try {
+    for (const [name, second, extra, status] of [
+      ["Control.Second", "Passed", "", 0],
+      ["Control.Second", "Skipped", "", 1],
+      ["Control.Other", "Passed", "", 1],
+      ["control.second", "Passed", "", 1],
+      ["Control.Second", "Passed", '<test-case fullname="Control.Second" result="Passed" />', 1]
+    ]) {
+      const skipped = second === "Skipped" ? 1 : 0;
+      const total = extra ? 3 : 2;
+      fs.writeFileSync(
+        resultFile,
+        `<test-run total="${total}" passed="${total - skipped}" failed="0" skipped="${skipped}">`
+          + '<test-case fullname="Control.First" result="Passed" />'
+          + `<test-case fullname="${name}" result="${second}" />${extra}</test-run>`
+      );
+      const result = runVerifyUnityResultsAction(tempDir, resultFile, "Control.First\r\nControl.Second\r\n");
+      assert.equal(result.status, status, result.stdout + result.stderr);
+      if (status === 1) {
+        assert.match(result.stdout, /Control\.Second/);
+      }
+    }
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
