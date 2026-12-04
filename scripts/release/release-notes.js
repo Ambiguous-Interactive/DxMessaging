@@ -17,21 +17,23 @@
  *
  * Usage:
  *   node scripts/release/release-notes.js --version X.Y.Z [--footer] \
- *     [--changelog PATH] [--package PATH] [--out FILE]
+ *     [--require-bracketed-heading] [--changelog PATH] [--package PATH] [--out FILE]
  */
 
 const fs = require("fs");
 const path = require("path");
-const { extractSection } = require("./changelog.js");
+const { changelogHasVersionHeading, extractSection } = require("./changelog.js");
 
 const VALUE_FLAGS = ["--version", "--changelog", "--package", "--out"];
 
 function parseArgs(argv) {
-  const options = { version: undefined, footer: false };
+  const options = { version: undefined, footer: false, requireBracketedHeading: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--footer") {
       options.footer = true;
+    } else if (arg === "--require-bracketed-heading") {
+      options.requireBracketedHeading = true;
     } else if (VALUE_FLAGS.includes(arg)) {
       const value = argv[index + 1];
       // Reject a flag-shaped value (e.g. `--version --footer`) instead of
@@ -65,10 +67,14 @@ function buildFooter(packageName, version) {
   ].join("\n");
 }
 
-function buildNotes({ repoRoot, version, footer, changelogPath, packagePath } = {}) {
+function buildNotes({ repoRoot, version, footer, requireBracketedHeading, changelogPath, packagePath } = {}) {
   const root = repoRoot ?? path.resolve(__dirname, "..", "..");
   const changelog = changelogPath ?? path.join(root, "CHANGELOG.md");
-  const section = extractSection(fs.readFileSync(changelog, "utf8"), version);
+  const content = fs.readFileSync(changelog, "utf8");
+  if (requireBracketedHeading && !changelogHasVersionHeading(content, version)) {
+    throw new Error(`CHANGELOG.md has no '## [${version}]' section.`);
+  }
+  const section = extractSection(content, version);
   if (!footer) {
     return `${section}\n`;
   }
@@ -83,6 +89,7 @@ function main() {
     const notes = buildNotes({
       version: options.version,
       footer: options.footer,
+      requireBracketedHeading: options.requireBracketedHeading,
       changelogPath: options.changelog,
       packagePath: options.package
     });

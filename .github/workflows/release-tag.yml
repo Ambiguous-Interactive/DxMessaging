@@ -52,6 +52,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+
       - name: Detect a release commit
         id: detect
         env:
@@ -79,7 +84,7 @@ jobs:
           # default squash title).
           escaped_version="${version//./\\.}"
           if [ "${subject}" != "${expected}" ] \
-            && ! printf '%s\n' "${subject}" | grep -Eq "^release: v${escaped_version} \(#[0-9]+\)$"; then
+            && ! grep -Eq "^release: v${escaped_version} \(#[0-9]+\)$" <<< "${subject}"; then
             # The version is untagged and the subject is not the release
             # pattern. When the changelog documents the version this looks
             # like a release PR merged via merge-commit/rebase (the squash
@@ -102,10 +107,11 @@ jobs:
             echo "proceed=false" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
-          # Never tag a version the changelog does not document (mirrors the
-          # release.yml verify-tag gate, fixed-string and full-line).
-          if ! grep -Fqx "## [${version}]" CHANGELOG.md; then
-            echo "::error::Head commit looks like a release commit for ${tag}, but CHANGELOG.md has no exact '## [${version}]' heading. Fix the changelog before tagging."
+          # Check the same section the release workflow renders. Auto-tag
+          # additionally requires a real bracketed version heading.
+          if ! node scripts/release/release-notes.js --version "${version}" \
+            --require-bracketed-heading --changelog CHANGELOG.md >/dev/null; then
+            echo "::error::CHANGELOG.md requires a bracketed heading and renderable release notes for ${tag}."
             exit 1
           fi
           {

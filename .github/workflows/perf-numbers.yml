@@ -341,7 +341,14 @@ jobs:
         uses: ./.github/actions/verify-unity-results
         with:
           results-dir: .artifacts/unity/perf/${{ matrix.unity-version }}-${{ matrix.test-mode }}-${{ matrix.benchmark-suite }}/allocation-honesty-playmode
+          results-file: .artifacts/unity/perf/${{ matrix.unity-version }}-${{ matrix.test-mode }}-${{ matrix.benchmark-suite }}/allocation-honesty-playmode/results.xml
           label: Comparison allocation contracts ${{ matrix.unity-version }}
+          required-passed-test-cases: |-
+            DxMessaging.Tests.Runtime.Comparisons.ComparisonAllocationHonestyTests.BoxingFreeStructDispatch_CsEvent
+            DxMessaging.Tests.Runtime.Comparisons.ComparisonAllocationHonestyTests.BoxingFreeStructDispatch_UnityEvent
+            DxMessaging.Tests.Runtime.Comparisons.ComparisonAllocationHonestyTests.BoxingFreeStructDispatch_ScriptableObject
+            DxMessaging.Tests.Runtime.Comparisons.ComparisonAllocationHonestyTests.SendMessageBoxesEveryCall_KeyedToOne
+            DxMessaging.Tests.Runtime.Comparisons.UnityAtoms.UnityAtomsComparisonContractTests.StructDispatchAllocatesLessThanOneObjectPerEmit
 
       - name: Run Unity Test Runner
         id: run_tests

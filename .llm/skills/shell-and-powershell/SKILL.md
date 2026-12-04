@@ -39,7 +39,8 @@ Repository scripts run on Linux CI, self-hosted Windows runners, and developer m
   `read` at EOF. Use `cmd || true`, `cmd || echo "..."`, or `if cmd; then ... fi`.
 - Always quote variables that hold paths or patterns: `rm "$file"`, `cd "$dir"`, `git diff HEAD -- "$FILE_PATH"`. Unquoted expansion for intentional word splitting needs a
   `# shellcheck disable=SC2086` comment.
-- `grep -q` already stops at the first match, so a preceding `head -N` is a pointless fork. Use `git ls-files "*.md" | grep -q .`, not `... | head -1 | grep -q .`.
+- With `pipefail`, a producer can receive SIGPIPE when `grep -q` stops reading early. Match captured text with a here-string. For a Git file list, capture the command result before
+  testing whether it is empty.
 - Run `shellcheck scripts/*.sh .husky/*` before merging.
 
 ### PowerShell

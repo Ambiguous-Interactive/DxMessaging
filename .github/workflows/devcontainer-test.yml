@@ -102,7 +102,7 @@ jobs:
           relevant_pattern="$relevant_pattern"'|^scripts/__tests__/devcontainer-agent-clis\.test\.js$|^scripts/__tests__/devcontainer-agent-cli-vectors\.json$'
           relevant_pattern="$relevant_pattern"'|^scripts/unity/lib/asmdef-discovery\.js$|^scripts/lib/repo-files\.js$'
           relevant_pattern="$relevant_pattern"'|^package(-lock)?\.json$|^(\.docs-tests/)?global\.json$|^\.dockerignore$)'
-          if printf '%s\n' "$files" | grep -qE "$relevant_pattern"; then
+          if grep -qE "$relevant_pattern" <<< "$files"; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "relevant=false" >> "$GITHUB_OUTPUT"

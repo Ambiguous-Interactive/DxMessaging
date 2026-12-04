@@ -106,7 +106,7 @@ jobs:
             fi
           elif [ "${{ github.event_name }}" = "push" ]; then
             before="${{ github.event.before }}"
-            if [ -z "$before" ] || printf '%s' "$before" | grep -qE '^0+$'; then
+            if [ -z "$before" ] || grep -qE '^0+$' <<< "$before"; then
               emit_all
               exit 0
             fi
@@ -149,13 +149,13 @@ jobs:
           set_output actionlint \
             "(^\.github/workflows/|^\.github/actionlint\.yaml$|^\.github/unity-versions\.json$|^scripts/validate-unity-versions\.js$)"
           set_output banner \
-            "(^docs/images/DxMessaging-banner\.svg$|^scripts/sync-banner-version\.js$|^package\.json$|$ci_workflow)"
+            "(^docs/images/DxMessaging-banner\.svg$|^scripts/sync-banner-version\.js$|^scripts/sync_banner_version\.py$|^package\.json$|$ci_workflow)"
           set_output csharpier \
             "(\.cs$|^\.config/dotnet-tools\.json$|(^|/)\.csharpierrc[^/]*$|(^|/)\.csharpierignore$|(^|/)\.editorconfig$|$ci_workflow)"
           set_output docs \
             "(^docs/|^mkdocs\.yml$|^requirements-docs\.txt$|$ci_workflow)"
           set_output docs_links \
-            "(\.md$|\.markdown$|^docs/|^\.lychee\.toml$|^\.github/scripts/check-markdown-links\.ps1$|^\.github/actions/install-pinned-lychee/action\.yml$|$ci_workflow)"
+            "(\.md$|\.markdown$|^docs/|^\.lychee\.toml$|^\.github/scripts/check-markdown-links\.py$|^\.github/actions/install-pinned-lychee/action\.yml$|$ci_workflow)"
           # Each managed suite follows its actual inputs. Pure documentation must not run runtime retention matrices.
           set_output dotnet \
             "(^SourceGenerators/|^Editor/Analyzers/(BaseCallIlInspector|BaseCallLogMessageParser|BaseCallReportAggregator|BaseCallTypeScannerCore)\.cs$|^Runtime/Analyzers/|^Runtime/Attributes/|^\.net-attributes/|^\.nuget-tests/|\.csproj$|\.props$|\.targets$|(^|/)global\.json$|(^|/)\.editorconfig$|^\.config/dotnet-tools\.json$|^\.github/analyzers/|$ci_workflow)"
@@ -769,6 +769,13 @@ jobs:
         with:
           node-version: "26.13.1"
 
+      - name: Install uv for the banner check
+        if: ${{ needs.changes.outputs.banner != 'false' }}
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Validate banner metadata
         if: ${{ needs.changes.outputs.banner != 'false' }}
         run: npm run check:banner
@@ -989,6 +996,13 @@ jobs:
         shell: pwsh
         run: ./scripts/__tests__/test-msvc-toolchain.ps1 -VerboseOutput
 
+      - name: Install uv for repository checks
+        if: ${{ needs.changes.outputs.scripts != 'false' && matrix.os == 'ubuntu-latest' }}
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Run validators
         if: ${{ needs.changes.outputs.scripts != 'false' && matrix.os == 'ubuntu-latest' }}
         shell: bash
@@ -1142,10 +1156,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install uv for the Markdown link-text check
+        if: ${{ needs.changes.outputs.docs_links != 'false' }}
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Check markdown link text is human-readable
         if: ${{ needs.changes.outputs.docs_links != 'false' }}
-        shell: pwsh
-        run: ./.github/scripts/check-markdown-links.ps1 -Root .
+        run: uv run --offline --no-project python3 .github/scripts/check-markdown-links.py --root .
 
       - name: Collect tracked docs
         if: ${{ needs.changes.outputs.docs_links != 'false' }}

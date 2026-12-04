@@ -31,6 +31,7 @@
     ".docs-tests/**",
     ".devcontainer/**",
     ".github/ISSUE_TEMPLATE/**",
+    ".github/merge-policy-attestation.json",
     "scripts/llm/**",
     "scripts/wiki/**",
     "scripts/__tests__/llm-harness.test.js",

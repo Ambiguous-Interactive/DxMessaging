@@ -27,6 +27,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+
       - name: Verify semver tag matches package.json
         id: verify
         run: |
@@ -36,7 +41,7 @@ jobs:
             exit 1
           fi
           tag="${GITHUB_REF_NAME}"
-          if ! printf '%s\n' "${tag}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if ! grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "${tag}"; then
             echo "::error::Release tags must use vX.Y.Z semver format."
             exit 1
           fi
@@ -49,12 +54,10 @@ jobs:
             echo "::error::Tag ${tag} does not match package.json version v${PACKAGE_VERSION}."
             exit 1
           fi
-          # package.json advertises changelogUrl; never publish a version that
-          # CHANGELOG.md does not mention. Use fixed-string heading checks so
-          # semver punctuation cannot alter regex matching semantics.
-          if ! grep -Fqx "## [${PACKAGE_VERSION}]" CHANGELOG.md \
-            && ! grep -Fqx "## ${PACKAGE_VERSION}" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no exact heading for ${PACKAGE_VERSION}."
+          # Use the same section and content checks as the release notes step.
+          if ! node scripts/release/release-notes.js --version "${PACKAGE_VERSION}" \
+            --changelog CHANGELOG.md >/dev/null; then
+            echo "::error::CHANGELOG.md has no renderable release notes for ${PACKAGE_VERSION}."
             exit 1
           fi
           {
@@ -258,6 +261,12 @@ jobs:
           else
             npm i --no-audit --no-fund
           fi
+
+      - name: Install uv for repository checks
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
 
       - name: Run release validation
         run: |
@@ -1003,7 +1012,7 @@ jobs:
           published="$(gh release view "${tag}" --json assets --jq '.assets[].name')"
           missing=()
           for name in "${expected[@]}"; do
-            if ! printf '%s\n' "${published}" | grep -Fqx "${name}"; then
+            if ! grep -Fqx -- "${name}" <<< "${published}"; then
               missing+=("${name}")
             fi
           done

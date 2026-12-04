@@ -24,8 +24,9 @@ separate processes before delivery. Run affected exhaustive fixtures when memory
 ## Before you push
 
 - Script tests: `npm test` (the built-in `node --test` runner; no jest)
-- Run `npm run validate:all` for repository checks. Its `check:analyzers` step requires the exact SDK in root `global.json`. The devcontainer installs it during post-create. The
-  `rollForward: disable` policy rejects nearby SDK versions. If the SDK is missing, install it into the system dotnet location:
+- Run `npm run validate:all` for repository checks. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3 when working outside the devcontainer. The
+  `check:analyzers` step requires the exact SDK in root `global.json`. The devcontainer installs it during post-create. The `rollForward: disable` policy rejects nearby SDK
+  versions. If the SDK is missing, install it into the system dotnet location:
   `wget https://dot.net/v1/dotnet-install.sh -O /tmp/dotnet-install.sh && sudo bash /tmp/dotnet-install.sh --jsonfile global.json --install-dir /usr/share/dotnet`. The system
   dotnet host on `PATH` does not use `~/.dotnet`.
 - Formatting: `npm run format:check` (fix with `npm run format`)

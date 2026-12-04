@@ -241,3 +241,68 @@ for (const mode of ["stdout", "footer-file", "missing-version"]) {
     }
   });
 }
+
+test("release admission requires renderable changelog notes", (t) => {
+  if (process.platform === "win32") return t.skip("Release admission runs on Ubuntu");
+  function readStep(file, job, id) {
+    const workflow = YAML.parse(fs.readFileSync(path.join(__dirname, "../../.github/workflows", file), "utf8"));
+    return workflow.jobs[job].steps.find((step) => step.id === id).run;
+  }
+  const detect = readStep("release-tag.yml", "detect", "detect");
+  const verify = readStep("release.yml", "verify-tag", "verify");
+  const accepted = "proceed=true\nversion=4.0.0\ntag=v4.0.0\n";
+  const noOp = "proceed=false\n";
+  const releaseSubject = "release: v4.0.0";
+  const validNotes = "## [4.0.0]\n\n- Real release entry.\n";
+  const bareNotes = "## 4.0.0\n\n- Real release entry.\n";
+  const fencedNotes = "## [Unreleased]\n\n```markdown\n## [4.0.0]\nexample only\n```\n";
+  const wrongVersion = "## [4.0.1]\n\n- Different release.\n";
+  const cases = [
+    ["bracketed", validNotes, releaseSubject, false, 0, accepted, 0],
+    ["bare", bareNotes, releaseSubject, false, 1, "", 0],
+    ["fenced", fencedNotes, releaseSubject, false, 1, "", 1],
+    ["empty", "## [4.0.0]\n\n### Fixed\n", releaseSubject, false, 1, "", 1],
+    ["wrong version", wrongVersion, releaseSubject, false, 1, "", 1],
+    ["fenced bracket and valid bare", fencedNotes + bareNotes, releaseSubject, false, 1, "", 0],
+    ["bare heading before bracketed", "## 4.0.0\n" + validNotes, releaseSubject, false, 1, "", 1],
+    ["already tagged", fencedNotes, releaseSubject, true, 0, noOp, 1],
+    ["ordinary push", wrongVersion, "Ordinary work", false, 0, noOp, 1],
+    ["wrong subject", validNotes, "Wrong release title", false, 1, "", 0]
+  ];
+  for (const [label, changelog, subject, tagExists, detectStatus, detectOutput, verifyStatus] of cases) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "dxm-release-admission-"));
+    try {
+      fs.symlinkSync(path.resolve(__dirname, ".."), path.join(root, "scripts"), "dir");
+      fs.writeFileSync(path.join(root, "package.json"), '{"version":"4.0.0"}\n');
+      fs.writeFileSync(path.join(root, "CHANGELOG.md"), changelog);
+      const git = spawnSync("bash", ["-e", "-c", 'git init -q && git -c user.name=Fixture -c user.email=test@example.invalid commit --allow-empty -qm "$1"', "--", subject], {
+        cwd: root,
+        encoding: "utf8"
+      });
+      assert.equal(git.status, 0, git.stderr);
+      const outputPath = path.join(root, "output");
+      for (const [run, expectedStatus, expectedOutput] of [
+        [detect, detectStatus, detectOutput],
+        [verify, verifyStatus, verifyStatus === 0 ? "package-version=4.0.0\ntag=v4.0.0\n" : ""]
+      ]) {
+        fs.writeFileSync(outputPath, "");
+        const result = spawnSync("bash", ["-c", 'gh() { [[ "$*" == "api repos/test/repo/git/ref/tags/v4.0.0" && "$TAG_EXISTS" == true ]]; }\n' + run], {
+          cwd: root,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            GITHUB_OUTPUT: outputPath,
+            GITHUB_REPOSITORY: "test/repo",
+            GITHUB_REF_TYPE: "tag",
+            GITHUB_REF_NAME: "v4.0.0",
+            TAG_EXISTS: String(tagExists)
+          }
+        });
+        assert.equal(result.status, expectedStatus, `${label}: ${result.stdout}\n${result.stderr}`);
+        assert.equal(fs.readFileSync(outputPath, "utf8"), expectedOutput, label);
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+});

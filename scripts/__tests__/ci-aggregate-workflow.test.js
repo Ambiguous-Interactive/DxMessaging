@@ -148,7 +148,7 @@ test("wiki sync deploys every admitted push and fails closed", () => {
   const admittedCases = {
     "docs-only": ["docs/guides/testing.md"],
     "transformer-only": ["scripts/wiki/transform-docs-to-wiki.js"],
-    "sidebar-only": ["scripts/wiki/generate-wiki-sidebar.js"],
+    "sidebar-only": ["scripts/wiki/generate_wiki_sidebar.py"],
     "workflow-only": [".github/workflows/sync-wiki.yml"],
     rename: ["docs/old-name.md", "docs/new-name.md"]
   };
@@ -162,6 +162,11 @@ test("wiki sync deploys every admitted push and fails closed", () => {
   assert.equal(validate.outputs, undefined, "the divergent deployment detector must stay removed");
   assert.equal(sync.needs, "validate", "validation failures must block deployment");
   assert.equal(sync.if, undefined, "admitted pushes and manual dispatches must always deploy");
+  const sidebar = sync.steps.findIndex((step) => step.name === "Generate sidebar");
+  assert.ok(sidebar > 0);
+  assert.match(sync.steps[sidebar - 1].uses ?? "", /^astral-sh\/setup-uv@[0-9a-f]{40}$/);
+  assert.match(sync.steps[sidebar - 1].with?.version ?? "", /^\d+\.\d+\.\d+$/);
+  assert.match(sync.steps[sidebar].run, /uv run .* python3 scripts\/wiki\/generate_wiki_sidebar\.py \.\.\/wiki/);
   assert.ok(
     validate.steps.every((step) => step.if === undefined),
     "every admitted run must execute validation"
@@ -346,6 +351,42 @@ test("script validators run once while script tests stay cross-platform", () => 
   assert.doesNotMatch(runScriptTests, /node --test scripts\//);
   assert.match(validators, /matrix\.os == 'ubuntu-latest'/);
   assert.match(validators, /\n        run: npm run validate:all\n/);
+});
+test("issue-template maintenance provisions pinned uv before generation and retry", () => {
+  const { steps } = readWorkflowDocument("post-merge-maintenance.yml").toJS().jobs.regenerate;
+  const setup = steps.find((step) => /^astral-sh\/setup-uv@/.test(step.uses ?? ""));
+  assert.match(setup?.uses ?? "", /^astral-sh\/setup-uv@[0-9a-f]{40}$/);
+  assert.match(setup.with?.version ?? "", /^\d+\.\d+\.\d+$/);
+  const consumers = steps.filter((step) =>
+    /npm run update:issue-template-versions\b/.test(step.run ?? "")
+  );
+  assert.equal(consumers.length, 2);
+  assert.ok(consumers.every((step) => steps.indexOf(setup) < steps.indexOf(step)));
+});
+
+test("hosted release generation and repository validation provision pinned uv first", () => {
+  const consumers = [
+    ["ci.yml", "script-tests", ["validate:all"]],
+    ["ci.yml", "validate-banner", ["check:banner"]],
+    ["release-prepare.yml", "prepare", ["sync:banner", "update:issue-template-versions", "validate:all"]],
+    ["release.yml", "validate", ["validate:all"]]
+  ];
+  for (const [filename, job, commands] of consumers) {
+    const { steps } = readWorkflowDocument(filename).toJS().jobs[job];
+    const installs = steps.filter((step) => /^astral-sh\/setup-uv@/.test(step.uses ?? ""));
+    assert.equal(installs.length, 1, job);
+    const [install] = installs;
+    assert.match(install.uses, /^astral-sh\/setup-uv@[0-9a-f]{40}$/, job);
+    assert.match(install.with?.version ?? "", /^\d+\.\d+\.\d+$/, job);
+    for (const command of commands) {
+      const consumer = steps.find((step) =>
+        (step.run ?? "").split("\n").some((line) => line.trim() === `npm run ${command}`)
+      );
+      assert.ok(consumer, `${job} uses ${command}`);
+      assert.ok(steps.indexOf(install) < steps.indexOf(consumer), `${job} installs uv before ${command}`);
+      assert.equal(install.if, consumer.if, job);
+    }
+  }
 });
 test("standalone static-check workflows are not reintroduced", () => {
   for (const workflow of CONSOLIDATED_WORKFLOWS) {

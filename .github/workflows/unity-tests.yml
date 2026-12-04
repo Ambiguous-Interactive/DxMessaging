@@ -9,14 +9,16 @@ on:
     # decide in-band is now decided by the trigger itself. The required
     # "Unity CI Success" context still reports for those pull requests through
     # unity-docs-gate.yml, which evaluates the same closed documentation-only
-    # allowlist. Keep this list in lockstep with that workflow and with the
-    # documentation-only pattern that perf-numbers.yml uses.
+    # allowlist. Keep this list in lockstep with that workflow. Performance and
+    # benchmark workflows are dispatch-only, so they have no pull-request path
+    # filter to keep in sync.
     # The tooling entries do not participate in Unity compilation or execution.
     paths-ignore:
       - "docs/**"
       - ".docs-tests/**"
       - ".devcontainer/**"
       - ".github/ISSUE_TEMPLATE/**"
+      - ".github/merge-policy-attestation.json"
       - "scripts/llm/**"
       - "scripts/wiki/**"
       - "scripts/__tests__/llm-harness.test.js"

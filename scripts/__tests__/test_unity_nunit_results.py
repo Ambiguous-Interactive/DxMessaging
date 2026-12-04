@@ -138,6 +138,7 @@ class UnityNUnitResultsTests(unittest.TestCase):
             {
                 "DXM_EXPECTED_EMPTY": "${{ inputs.expected-empty }}",
                 "DXM_RESULTS_FILE": "${{ inputs.results-file }}",
+                "DXM_REQUIRED_PASSED_CASES": "${{ inputs.required-passed-test-cases }}",
                 "DXM_RESULTS_DIR": "${{ inputs.results-dir }}",
                 "DXM_RESULTS_LABEL": "${{ inputs.label }}",
             },

@@ -78,10 +78,16 @@ jobs:
           cd main
           node scripts/wiki/transform-docs-to-wiki.js ../wiki
 
+      - name: Install uv for the Wiki sidebar
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Generate sidebar
         run: |
           cd main
-          node scripts/wiki/generate-wiki-sidebar.js ../wiki
+          uv run --offline --no-project --no-python-downloads python3 scripts/wiki/generate_wiki_sidebar.py ../wiki
 
       - name: Validate transformed content
         run: |

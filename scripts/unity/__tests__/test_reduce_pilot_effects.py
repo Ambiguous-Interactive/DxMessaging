@@ -24,7 +24,7 @@ SPEC.loader.exec_module(PILOT)
 SCHEDULE = Path(__file__).parents[3] / ".github/perf/pilot-schedule.v1.json"
 
 
-def fixture():
+def fixture(aa_sentinel_ratio: float = 1.0):
     schedule = []
     assignments = []
     builds = []
@@ -44,13 +44,14 @@ def fixture():
                     ratio = 0.5
                     if condition == "P05" and arm == "A":
                         ratio /= 1.05
+                    sentinel = 0.8 * (aa_sentinel_ratio if condition == "AA" and arm == "B" else 1.0)
                     launches = [
                         {
                             "index": launch["index"],
                             "batchOrder": launch["batchOrder"],
                             "launchId": f"{unit_id}-{slot}-{launch['index']}",
                             "ratios": {
-                                scenario: (0.8 if scenario in PILOT.SENTINELS else ratio)
+                                scenario: (sentinel if scenario in PILOT.SENTINELS else ratio)
                                 for scenario in PILOT.SCENARIOS
                             },
                         }
@@ -135,6 +136,14 @@ class PilotReducerTests(unittest.TestCase):
         self.assertTrue(positive["aboveThreePercent"])
         self.assertTrue(intervals["AA"]["GlobalToOne"]["equivalentWithinThreePercent"])
         self.assertTrue(intervals["P05"]["GlobalToMany"]["equivalentWithinThreePercent"])
+
+    def test_sentinel_equivalence_rejects_common_movement(self):
+        intervals = PILOT.pilot_intervals(PILOT.reduce(*fixture(aa_sentinel_ratio=1.10)))
+        for sentinel in ("GlobalToMany", "KeyedToOne"):
+            with self.subTest(sentinel=sentinel):
+                row = intervals["AA"][sentinel]
+                self.assertAlmostEqual(row["meanLogEffect"], math.log(1.10))
+                self.assertFalse(row["equivalentWithinThreePercent"])
 
     def test_t_interval_uses_sample_variance_over_six_units(self):
         effects = PILOT.reduce(*fixture())

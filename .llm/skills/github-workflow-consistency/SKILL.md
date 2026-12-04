@@ -61,7 +61,8 @@ often break a workflow: git commands in CI, lychee link checking, devcontainer i
 
   ```bash
   for ext in cs md json asmdef yml; do
-    if git ls-files "*.$ext" "**/*.$ext" | grep -q .; then
+    tracked_files="$(git ls-files -- "*.$ext" "**/*.$ext")"
+    if [[ -n "$tracked_files" ]]; then
       git add --renormalize -- "*.$ext" "**/*.$ext"
     fi
   done
