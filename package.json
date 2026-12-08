@@ -89,10 +89,10 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@xmldom/xmldom": "0.9.12",
     "ajv": "8.20.0",
-    "cspell": "10.5.2",
+    "cspell": "10.7.0",
     "jsonc-parser": "3.3.1",
     "markdownlint-cli2": "0.24.2",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "smol-toml": "1.9.1",
     "yaml": "2.9.1"
   },
