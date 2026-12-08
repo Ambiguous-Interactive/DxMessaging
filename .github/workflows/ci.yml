@@ -251,7 +251,7 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ needs.changes.outputs.actionlint != 'false' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
 
@@ -285,7 +285,7 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ needs.changes.outputs.markdown != 'false' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
           cache: "npm"
@@ -383,7 +383,7 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ needs.changes.outputs.dotnet != 'false' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
 
@@ -610,7 +610,7 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ needs.changes.outputs.json != 'false' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
           cache: "npm"
@@ -727,7 +727,7 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ needs.changes.outputs.spellcheck != 'false' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
           cache: "npm"
@@ -765,13 +765,13 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ needs.changes.outputs.banner != 'false' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
 
       - name: Install uv for the banner check
         if: ${{ needs.changes.outputs.banner != 'false' }}
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.10"
           enable-cache: false
@@ -807,7 +807,7 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ needs.changes.outputs.llms != 'false' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
           cache: "npm"
@@ -852,7 +852,7 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ needs.changes.outputs.yaml != 'false' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
           cache: "npm"
@@ -919,7 +919,7 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ needs.changes.outputs.scripts != 'false' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
           cache: "npm"
@@ -998,7 +998,7 @@ jobs:
 
       - name: Install uv for repository checks
         if: ${{ needs.changes.outputs.scripts != 'false' && matrix.os == 'ubuntu-latest' }}
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.10"
           enable-cache: false
@@ -1158,7 +1158,7 @@ jobs:
 
       - name: Install uv for the Markdown link-text check
         if: ${{ needs.changes.outputs.docs_links != 'false' }}
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.10"
           enable-cache: false
