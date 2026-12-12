@@ -119,7 +119,7 @@ test("active workflows keep the shared safety contract", () => {
     );
     for (const [jobId, job] of Object.entries(workflow.jobs)) {
       const timeout =
-        /^Ambiguous-Interactive\/review-tools\/\.github\/workflows\/(openai-review|agent-metrics)\.yml@[0-9a-f]{40}$/.test(
+        /^Ambiguous-Interactive\/review-tools\/\.github\/workflows\/(openai-review|agent-metrics|dispatch-coordinated-review)\.yml@[0-9a-f]{40}$/.test(
           job.uses
         )
           ? job.with?.["timeout-minutes"]

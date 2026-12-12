@@ -17,7 +17,7 @@ jobs:
       ${{ !github.event.pull_request.draft &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           github.event.pull_request.user.type != 'Bot' }}
-    uses: Ambiguous-Interactive/review-tools/.github/workflows/dispatch-coordinated-review.yml@1fefbc98d41f1ea68f39e6c6b8a7309e9d69694a
+    uses: Ambiguous-Interactive/review-tools/.github/workflows/dispatch-coordinated-review.yml@cb3cba76bff7f523329efe92d06809bf6de050f9
     with:
       coordinator-repository: Ambiguous-Interactive/review-coordinator
       publish: true
