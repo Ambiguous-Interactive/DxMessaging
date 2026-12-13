@@ -17,13 +17,12 @@ jobs:
       ${{ !github.event.pull_request.draft &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           github.event.pull_request.user.type != 'Bot' }}
-    uses: Ambiguous-Interactive/review-tools/.github/workflows/openai-review.yml@5aabfe60ec294f8160b70d0a712c561db5e3fa29 # v1.1.2
+    uses: Ambiguous-Interactive/review-tools/.github/workflows/dispatch-coordinated-review.yml@cb3cba76bff7f523329efe92d06809bf6de050f9
     with:
-      model: ${{ vars.OPENAI_REVIEW_MODEL }}
-      effort: ${{ vars.OPENAI_REVIEW_EFFORT }}
-      timeout-minutes: 15
+      coordinator-repository: Ambiguous-Interactive/review-coordinator
+      publish: true
+      timeout-minutes: 4
     secrets:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-    permissions:
-      contents: read
-      pull-requests: write
+      dispatch-app-id: ${{ secrets.AUTO_COMMIT_APP_ID }}
+      dispatch-app-private-key: ${{ secrets.AUTO_COMMIT_APP_PRIVATE_KEY }}
+    permissions: {}
