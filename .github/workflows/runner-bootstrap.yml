@@ -1016,6 +1016,7 @@ jobs:
 
       - name: Resolve pinned performance CPU profile
         id: cpu_profile
+        if: ${{ !inputs['perf-license-recovery'] }}
         timeout-minutes: 2
         shell: pwsh
         run: |
@@ -1034,6 +1035,7 @@ jobs:
           "affinity-mask=$($profile.affinityMask)" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
 
       - name: Require MSVC C++ toolchain
+        if: ${{ !inputs['perf-license-recovery'] }}
         timeout-minutes: 3
         shell: pwsh -NoProfile -NonInteractive -Command ". '{0}'"
         run: ./scripts/unity/assert-msvc-toolchain.ps1
