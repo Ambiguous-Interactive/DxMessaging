@@ -69,7 +69,7 @@ on:
         type: boolean
         default: false
       native-sdk-log-source:
-        description: "Collect retained UPM diagnostics only: floor run-id,attempt (no Unity launch)."
+        description: "Collect retained UPM diagnostics: floor run-id,attempt. Set runner-label to the original runner name."
         required: false
         type: string
         default: ""
@@ -758,7 +758,10 @@ jobs:
       inputs['native-sdk-upm-network-probe'] }}
     needs:
       - runner-preflight
-    runs-on: [self-hosted, Windows, RAM-64GB, fast]
+    runs-on: >-
+      ${{ fromJSON(format('["self-hosted","Windows","RAM-64GB","fast"{0}]',
+      inputs['native-sdk-log-source'] != '' && inputs.runner-label != '' && inputs.runner-label != 'fast' &&
+      format(',{0}', toJSON(inputs.runner-label)) || '')) }}
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -820,6 +823,7 @@ jobs:
         timeout-minutes: 2
         env:
           DXM_LOG_SOURCE: ${{ inputs['native-sdk-log-source'] }}
+          DXM_REQUESTED_RUNNER: ${{ inputs.runner-label }}
           DXM_OTHER_LOG_MODES: >-
             ${{ inputs['native-sdk-floor'] || inputs['perf-event-window-utc'] != '' ||
             inputs['perf-host-characterization'] || inputs['perf-host-load'] ||
@@ -828,6 +832,9 @@ jobs:
             inputs['perf-pilot-work-vector'] != '' ||
             inputs['perf-pilot-batch-orders'] != 'ABBABAAB,BAABABBA,ABBABAAB,BAABABBA,ABBABAAB' }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:DXM_REQUESTED_RUNNER) -or $env:DXM_REQUESTED_RUNNER -ine $env:RUNNER_NAME) {
+            throw 'Package log collection requires the original runner name and matching label.'
+          }
           if ($env:DXM_OTHER_LOG_MODES -eq 'true') {
             throw 'Package log collection requires all other modes disabled.'
           }
