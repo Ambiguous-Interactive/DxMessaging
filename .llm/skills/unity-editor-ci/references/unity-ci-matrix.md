@@ -176,14 +176,14 @@ The inspector and operator mode preserve every file. They measure marked project
 
 ## Retire previous correctness generations
 
-After all three ordinary modes and uploads succeed, push and pull-request jobs run `retire-test-project-caches.ps1` before the final license return and cleanup steps. It keeps the
-current keyed editmode, playmode, and standalone projects for that Editor. It removes whole older owned keyed projects, including their Library and Build directories. The policy
-bounds the generation count for that Editor on the runner that executed the job.
+After all three ordinary modes and uploads succeed, push and pull-request jobs run `retire-test-project-caches.ps1` before the final license return and cleanup steps. Nightly
+validation opts in on the protected default branch so older Editor versions use the same policy. The script keeps the current keyed editmode, playmode, and standalone projects for
+that Editor. It removes whole older owned keyed projects, including their Library and Build directories.
 
 The entry point uses the same inspector before and after retirement. It requires the workflow source-set key, all three current projects, and a separate existing `.artifacts`
 evidence root. It validates every candidate before deleting any project. Redirected paths, incomplete current scope, or unexpected top-level data stop retirement. Current project
-inputs, the complete evidence root, other Editors, unitypackage projects, unkeyed or unowned projects, package caches, and other project roles remain. Manual workflows retain
-inspection only.
+inputs, the complete evidence root, other Editors, unitypackage projects, unkeyed or unowned projects, package caches, and other project roles remain. Manual correctness dispatches
+inspect by default. An ordinary dispatch on the protected default branch can opt in to retirement with `retire_previous_test_caches`.
 
 `DXM_TEST_CACHE_RETIRED` names each removed project and its measured logical bytes. `DXM_TEST_CACHE_POST_INVENTORY` and `DXM_TEST_CACHE_POST_SUMMARY` describe what remains;
 `DXM_TEST_CACHE_RETIREMENT` reconciles removed counts and logical lengths. Free-space observations do not attribute unique physical bytes reclaimed. Unknown or unowned leftovers

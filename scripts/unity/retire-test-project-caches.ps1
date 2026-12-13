@@ -9,9 +9,14 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $timer = [System.Diagnostics.Stopwatch]::StartNew()
+$ordinaryRun = $env:GITHUB_EVENT_NAME -cin @('pull_request', 'push')
+$protectedDispatch = $env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch' -and
+    $env:DXM_RETIRE_TEST_CACHES -ceq 'true' -and $env:GITHUB_REF_PROTECTED -ceq 'true' -and
+    $env:GITHUB_REF_TYPE -ceq 'branch' -and -not [string]::IsNullOrWhiteSpace($env:DXM_DEFAULT_BRANCH) -and
+    $env:GITHUB_REF_NAME -ceq $env:DXM_DEFAULT_BRANCH
 if ([string]::IsNullOrWhiteSpace($env:RUNNER_NAME) -or $env:GITHUB_REPOSITORY -cne 'Ambiguous-Interactive/DxMessaging' -or
-    -not ($env:GITHUB_EVENT_NAME -cin @('pull_request', 'push'))) {
-    throw 'Routine test-cache retirement requires a correctness push or pull request on a registered runner.'
+    -not ($ordinaryRun -or $protectedDispatch)) {
+    throw 'Test-cache retirement requires an ordinary correctness run or an opted-in protected default-branch dispatch.'
 }
 if ($RetainedSourceSetKey -cne $env:DXM_UNITY_SOURCE_SET_KEY) {
     throw 'The retained key must match the workflow source-set key; no cache was changed.'

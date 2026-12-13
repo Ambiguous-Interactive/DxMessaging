@@ -183,6 +183,12 @@ case "$*" in
   *actions/runs/*/artifacts*)
     if [ "$FAILURE" = incomplete ]; then echo "unity-old-consumer-install"; else printf '%s\\n' "$COMPLETE_ARTIFACTS"; fi ;;
   "workflow run "*)
+    case "$3:$*" in
+      unity-tests.yml:*" -f retire_previous_test_caches=true") ;;
+      perf-numbers.yml:*" -f "*) echo "Unexpected performance dispatch input: $*" >&2; exit 2 ;;
+      perf-numbers.yml:*) ;;
+      *) echo "Correctness dispatch must opt in to cache retirement: $*" >&2; exit 2 ;;
+    esac
     echo "$3" >> "$DISPATCH_LOG"
     [ "$FAILURE" != dispatch ] || exit 1 ;;
   *) echo "Unexpected gh invocation: $*" >&2; exit 2 ;;

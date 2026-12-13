@@ -41,6 +41,10 @@ on:
       - "requirements-brand.txt"
   workflow_dispatch:
     inputs:
+      retire_previous_test_caches:
+        description: "Retire older correctness caches after a successful default-branch run."
+        type: boolean
+        default: false
       shipping_fidelity:
         description: "Run the exhaustive stripped-player matrix"
         type: boolean
@@ -886,6 +890,7 @@ jobs:
       - name: Inspect retained correctness project caches
         if: >-
           ${{ success() && github.event_name == 'workflow_dispatch' && !inputs.consumer_install_validation &&
+          !inputs.retire_previous_test_caches &&
           steps.run_editmode.outcome == 'success' && steps.run_playmode.outcome == 'success' &&
           steps.run_standalone.outcome == 'success' }}
         timeout-minutes: 5
@@ -899,11 +904,18 @@ jobs:
       - name: Retire previous correctness project generations
         if: >-
           ${{ success() &&
-          (github.event_name == 'pull_request' || github.event_name == 'push') &&
+          (github.event_name == 'pull_request' || github.event_name == 'push' ||
+          (github.event_name == 'workflow_dispatch' && inputs.retire_previous_test_caches &&
+          github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch &&
+          github.ref_protected && !inputs.consumer_install_validation &&
+          !inputs.shipping_fidelity && !inputs.webgl_fidelity)) &&
           steps.run_editmode.outcome == 'success' && steps.run_playmode.outcome == 'success' &&
           steps.run_standalone.outcome == 'success' }}
-        timeout-minutes: 5
+        timeout-minutes: 10
         shell: pwsh
+        env:
+          DXM_RETIRE_TEST_CACHES: ${{ inputs.retire_previous_test_caches }}
+          DXM_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           ./scripts/unity/retire-test-project-caches.ps1 `
             -WorkspacePath $env:RUNNER_WORKSPACE `

@@ -100,6 +100,10 @@ jobs:
               echo "::notice::${workflow} already has active or complete dispatch evidence for ${EXPECTED_SHA}."
               continue
             fi
-            gh workflow run "${workflow}" --repo "${GITHUB_REPOSITORY}" --ref "${DEFAULT_BRANCH}"
+            dispatch_args=()
+            if [ "${workflow}" = unity-tests.yml ]; then
+              dispatch_args+=(-f retire_previous_test_caches=true)
+            fi
+            gh workflow run "${workflow}" --repo "${GITHUB_REPOSITORY}" --ref "${DEFAULT_BRANCH}" "${dispatch_args[@]}"
             echo "::notice::Dispatched ${workflow}; its run records the actual measured revision."
           done

@@ -8,7 +8,7 @@ $match = [regex]::Match($workflow.Substring($start), '(?m)^        run: \|\r?\n(
 if (-not $match.Success) { throw 'The complete production recovery script could not be extracted.' }
 $body = (($match.Groups['body'].Value -split '\r?\n') | ForEach-Object { $_ -replace '^ {10}', '' }) -join "`n"
 $reclaim = [scriptblock]::Create($body)
-$variables = @('RUNNER_WORKSPACE', 'RUNNER_NAME', 'GITHUB_REPOSITORY', 'GITHUB_SHA', 'GITHUB_EVENT_NAME', 'DXM_UNITY_SOURCE_SET_KEY', 'DXM_REQUESTED_RUNNER', 'DXM_RETAINED_TEST_CACHE_KEY', 'DXM_TEST_CACHE_INVENTORY_ONLY')
+$variables = @('RUNNER_WORKSPACE', 'RUNNER_NAME', 'GITHUB_REPOSITORY', 'GITHUB_SHA', 'GITHUB_EVENT_NAME', 'GITHUB_REF_NAME', 'GITHUB_REF_TYPE', 'GITHUB_REF_PROTECTED', 'DXM_DEFAULT_BRANCH', 'DXM_RETIRE_TEST_CACHES', 'DXM_UNITY_SOURCE_SET_KEY', 'DXM_REQUESTED_RUNNER', 'DXM_RETAINED_TEST_CACHE_KEY', 'DXM_TEST_CACHE_INVENTORY_ONLY')
 $original = @{}
 foreach ($name in $variables) { $original[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('dxm-cache-reclaim-' + [guid]::NewGuid().ToString('N'))
@@ -153,7 +153,7 @@ try {
     }
 
     $retirement = Join-Path $repo 'scripts/unity/retire-test-project-caches.ps1'
-    foreach ($shape in @('valid', 'new-runner', 'push-event', 'trailing-paths', 'missing-runner', 'wrong-repository', 'manual-event', 'invalid-key', 'unknown-key', 'wrong-known-key', 'missing-current-marker', 'wrong-current-marker', 'missing-current-mode', 'redirected-tree', 'redirected-current-marker', 'redirected-evidence', 'redirected-evidence-parent', 'overlapping-evidence', 'missing-evidence', 'unknown-old-entry', 'late-invalid-project')) {
+    foreach ($shape in @('valid', 'new-runner', 'push-event', 'protected-dispatch', 'dispatch-other-branch', 'dispatch-unprotected', 'trailing-paths', 'missing-runner', 'wrong-repository', 'manual-event', 'invalid-key', 'unknown-key', 'wrong-known-key', 'missing-current-marker', 'wrong-current-marker', 'missing-current-mode', 'redirected-tree', 'redirected-current-marker', 'redirected-evidence', 'redirected-evidence-parent', 'overlapping-evidence', 'missing-evidence', 'unknown-old-entry', 'late-invalid-project')) {
         $workspace = Join-Path $scratch "routine-$shape"
         $root = Join-Path $workspace 'dxm-u/t'
         $evidence = Join-Path $workspace 'repository/.artifacts'
@@ -186,13 +186,21 @@ try {
         [IO.File]::WriteAllText((Join-Path $workspace 'dxm-c/2021.3.45f1/upm/sentinel'), 'shared package cache' + [Environment]::NewLine)
         $env:RUNNER_NAME = 'fixture-runner'
         $env:GITHUB_REPOSITORY = 'Ambiguous-Interactive/DxMessaging'
-        $env:GITHUB_EVENT_NAME = if ($shape -eq 'push-event') { 'push' } else { 'pull_request' }
+        $env:GITHUB_EVENT_NAME = switch ($shape) {
+            'push-event' { 'push' }
+            { $_ -in @('manual-event', 'protected-dispatch', 'dispatch-other-branch', 'dispatch-unprotected') } { 'workflow_dispatch' }
+            default { 'pull_request' }
+        }
+        $env:DXM_DEFAULT_BRANCH = 'fixture-main'
+        $env:DXM_RETIRE_TEST_CACHES = if ($shape -eq 'manual-event') { 'false' } else { 'true' }
+        $env:GITHUB_REF_NAME = if ($shape -eq 'dispatch-other-branch') { 'feature' } else { 'fixture-main' }
+        $env:GITHUB_REF_TYPE = 'branch'
+        $env:GITHUB_REF_PROTECTED = if ($shape -eq 'dispatch-unprotected') { 'false' } else { 'true' }
         $retainedKey = 'a1b2c3d4'
         $env:DXM_UNITY_SOURCE_SET_KEY = 'a1b2c3d4'
         if ($shape -eq 'new-runner') { $env:RUNNER_NAME = 'another-fixture-runner' }
         if ($shape -eq 'missing-runner') { $env:RUNNER_NAME = ' ' }
         if ($shape -eq 'wrong-repository') { $env:GITHUB_REPOSITORY = 'other/repository' }
-        if ($shape -eq 'manual-event') { $env:GITHUB_EVENT_NAME = 'workflow_dispatch' }
         if ($shape -eq 'invalid-key') { $retainedKey = '../bad' }
         if ($shape -eq 'unknown-key') { $retainedKey = 'a1b2c3d5' }
         if ($shape -eq 'wrong-known-key') { $retainedKey = 'deadbeef' }
@@ -226,7 +234,7 @@ try {
         foreach ($file in @(Get-ChildItem -LiteralPath $workspace -File -Recurse -Force)) {
             $before[$file.FullName] = @{ Hash = (Get-FixtureFileHash $file.FullName); Length = $file.Length }
         }
-        $positive = $shape -in @('valid', 'new-runner', 'push-event', 'trailing-paths')
+        $positive = $shape -in @('valid', 'new-runner', 'push-event', 'protected-dispatch', 'trailing-paths')
         if ($shape -eq 'valid') {
             $baseline = @(& (Join-Path $repo 'scripts/unity/inspect-test-project-caches.ps1') -WorkspacePath $workspace -UnityVersion '2021.3.45f1' -RetainedSourceSetKey $retainedKey)
             $old = @($baseline | Where-Object { $_.StartsWith('DXM_TEST_CACHE_INVENTORY ') } | ForEach-Object { $_.Substring('DXM_TEST_CACHE_INVENTORY '.Length) | ConvertFrom-Json } | Where-Object { -not $_.retained -and $_.project -match '^2021\.3\.45f1-(editmode|playmode|standalone)-[0-9a-f]{8}$' })
