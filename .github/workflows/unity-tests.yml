@@ -911,7 +911,7 @@ jobs:
           !inputs.shipping_fidelity && !inputs.webgl_fidelity)) &&
           steps.run_editmode.outcome == 'success' && steps.run_playmode.outcome == 'success' &&
           steps.run_standalone.outcome == 'success' }}
-        timeout-minutes: 10
+        timeout-minutes: 5
         shell: pwsh
         env:
           DXM_RETIRE_TEST_CACHES: ${{ inputs.retire_previous_test_caches }}
