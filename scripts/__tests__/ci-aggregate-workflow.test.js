@@ -19,10 +19,8 @@ const {
 } = require("./workflow-test-vectors.json");
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const WORKFLOW_DIR = path.join(REPO_ROOT, ".github", "workflows");
-const LOCK_ACTION_PREFIX =
-  "Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/";
-const FORBIDDEN_UNITY_HELPERS =
-  /(?:^|[^a-z0-9-])(?:ambiguous-interactive|wallstop)\/unity-helpers(?:[^a-z0-9-]|$)/i;
+const LOCK_ACTION_PREFIX = "Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/";
+const FORBIDDEN_UNITY_HELPERS = /(?:^|[^a-z0-9-])(?:ambiguous-interactive|wallstop)\/unity-helpers(?:[^a-z0-9-]|$)/i;
 // Build-lock pins are excluded in .github/dependabot.yml; humans bump them with the docs examples, and each group stays immutably pinned at every call site.
 // prettier-ignore
 function resolveLockActionPin(actionNames) {
@@ -98,43 +96,21 @@ test("active workflows keep the shared safety contract", () => {
     // prettier-ignore
     assert.equal(source.match(/npm audit --audit-level=high/g)?.length || 0, source.match(/npx --no-install markdownlint-cli2/g)?.length || 0, file);
     const keys = document.contents.items.map((item) => String(item.key.value));
-    assert.deepEqual(
-      keys.slice(0, 5),
-      ["name", "on", "concurrency", "permissions", "jobs"],
-      `${file} must use the canonical top-level key order`
-    );
+    assert.deepEqual(keys.slice(0, 5), ["name", "on", "concurrency", "permissions", "jobs"], `${file} must use the canonical top-level key order`);
     const workflow = document.toJS();
     assert.equal(Object.hasOwn(workflow.on, "pull_request_target"), false, file);
-    assert.equal(
-      typeof workflow.concurrency["cancel-in-progress"],
-      "boolean",
-      `${file} must choose a concurrency cancellation policy`
-    );
+    assert.equal(typeof workflow.concurrency["cancel-in-progress"], "boolean", `${file} must choose a concurrency cancellation policy`);
     assert.equal(typeof workflow.concurrency.group, "string", `${file} must have a group`);
     assert.notEqual(workflow.concurrency.group.trim(), "", `${file} must have a nonempty group`);
-    assert.equal(
-      typeof workflow.permissions,
-      "object",
-      `${file} must declare top-level permissions`
-    );
+    assert.equal(typeof workflow.permissions, "object", `${file} must declare top-level permissions`);
     for (const [jobId, job] of Object.entries(workflow.jobs)) {
-      const timeout =
-        /^Ambiguous-Interactive\/review-tools\/\.github\/workflows\/(openai-review|agent-metrics|dispatch-coordinated-review)\.yml@[0-9a-f]{40}$/.test(
-          job.uses
-        )
-          ? job.with?.["timeout-minutes"]
-          : job["timeout-minutes"];
-      assert.ok(
-        Number.isFinite(timeout) && timeout > 0,
-        `${file}:${jobId} must have a positive timeout-minutes`
-      );
+      const timeout = /^Ambiguous-Interactive\/review-tools\/\.github\/workflows\/(openai-review|agent-metrics|dispatch-coordinated-review)\.yml@[0-9a-f]{40}$/.test(job.uses)
+        ? job.with?.["timeout-minutes"]
+        : job["timeout-minutes"];
+      assert.ok(Number.isFinite(timeout) && timeout > 0, `${file}:${jobId} must have a positive timeout-minutes`);
       for (const step of job.steps || []) {
         if (typeof step.uses === "string" && step.uses.startsWith("actions/checkout@")) {
-          assert.equal(
-            step.with?.["persist-credentials"],
-            false,
-            `${file}:${jobId}:${step.name || step.uses} must disable persisted credentials`
-          );
+          assert.equal(step.with?.["persist-credentials"], false, `${file}:${jobId}:${step.name || step.uses} must disable persisted credentials`);
         }
       }
     }
@@ -143,8 +119,7 @@ test("active workflows keep the shared safety contract", () => {
 test("wiki sync deploys every admitted push and fails closed", () => {
   const workflow = readWorkflowDocument("sync-wiki.yml").toJS();
   const filters = workflow.on.push.paths;
-  const admitted = (files) =>
-    files.some((file) => filters.some((filter) => path.matchesGlob(file, filter)));
+  const admitted = (files) => files.some((file) => filters.some((filter) => path.matchesGlob(file, filter)));
   const admittedCases = {
     "docs-only": ["docs/guides/testing.md"],
     "transformer-only": ["scripts/wiki/transform-docs-to-wiki.js"],
@@ -175,10 +150,7 @@ test("wiki sync deploys every admitted push and fails closed", () => {
 test("opt-in formatting never executes a fork head with repository write permissions", () => {
   const source = readWorkflow("format-on-demand.yml");
   const workflow = readWorkflowDocument("format-on-demand.yml").toJS();
-  assert.equal(
-    workflow.concurrency.group,
-    "${{ github.workflow }}-${{ github.event.issue.number || inputs.pr_number }}"
-  );
+  assert.equal(workflow.concurrency.group, "${{ github.workflow }}-${{ github.event.issue.number || inputs.pr_number }}");
   assert.equal(workflow.concurrency["cancel-in-progress"], false);
   assert.deepEqual(workflow.permissions, {
     contents: "write",
@@ -189,9 +161,7 @@ test("opt-in formatting never executes a fork head with repository write permiss
   for (const jobId of ["by_comment", "by_dispatch"]) {
     const job = workflow.jobs[jobId];
     const refusal = job.steps.find((step) => step.name === "Refuse fork pull requests");
-    const checkouts = job.steps.filter(
-      (step) => typeof step.uses === "string" && step.uses.startsWith("actions/checkout@")
-    );
+    const checkouts = job.steps.filter((step) => typeof step.uses === "string" && step.uses.startsWith("actions/checkout@"));
     assert.equal(checkouts.length, 1, `${jobId} must have one same-repository checkout`);
     const checkout = checkouts[0];
     assert.equal(refusal.if, "${{ steps.meta.outputs.same_repo != 'true' }}", jobId);
@@ -200,9 +170,7 @@ test("opt-in formatting never executes a fork head with repository write permiss
     assert.equal(checkout.if, "${{ steps.meta.outputs.same_repo == 'true' }}", jobId);
     assert.equal(checkout.with.repository, undefined, jobId);
   }
-  const dispatchMeta = workflow.jobs.by_dispatch.steps.find(
-    (step) => step.name === "Resolve PR metadata"
-  );
+  const dispatchMeta = workflow.jobs.by_dispatch.steps.find((step) => step.name === "Resolve PR metadata");
   assert.equal(dispatchMeta.env.PR_NUMBER, "${{ inputs.pr_number }}");
   assert.match(dispatchMeta.with.script, /Number\(process\.env\.PR_NUMBER\)/);
 });
@@ -220,22 +188,12 @@ test("static CI checks stay consolidated behind CI Success", () => {
 });
 test("change detector considers current and previous paths", () => {
   const source = readWorkflow();
-  assert.match(
-    source,
-    /--jq '\.\[\] \| \[\.filename, \(\.previous_filename \/\/ null\)\] \| @json'/
-  );
-  assert.match(
-    source,
-    /git diff --name-status --find-renames --diff-filter=(?=[A-Z]*A)(?=[A-Z]*C)(?=[A-Z]*D)(?=[A-Z]*M)(?=[A-Z]*R)(?=[A-Z]*T)[A-Z]+\b/
-  );
+  assert.match(source, /--jq '\.\[\] \| \[\.filename, \(\.previous_filename \/\/ null\)\] \| @json'/);
+  assert.match(source, /git diff --name-status --find-renames --diff-filter=(?=[A-Z]*A)(?=[A-Z]*C)(?=[A-Z]*D)(?=[A-Z]*M)(?=[A-Z]*R)(?=[A-Z]*T)[A-Z]+\b/);
   assert.match(source, /awk -F '\\t'/);
   assert.match(source, /\$1 ~ \/\^\[RC\]\//);
   assert.match(source, /git fetch --no-tags --depth=1 origin "\$\{before\}"/);
-  assert.doesNotMatch(
-    source,
-    /repos\/\$\{\{ github\.repository \}\}\/compare/,
-    "push detection must not use GitHub's compare files list because it is capped"
-  );
+  assert.doesNotMatch(source, /repos\/\$\{\{ github\.repository \}\}\/compare/, "push detection must not use GitHub's compare files list because it is capped");
 });
 test("change detectors cover harness, package, and changelog contract inputs", () => {
   const source = readWorkflow();
@@ -261,16 +219,8 @@ test("static child jobs always report and fail closed on bad change detection", 
       `${jobId} must reject missing or malformed change-detection output`
     );
     assert.match(guard, /\n          exit 1\n/, `${jobId} must fail closed from the guard step`);
-    assert.match(
-      jobBlock,
-      new RegExp(`needs\\.changes\\.outputs\\.${escapeRegExp(output)} == 'false'`),
-      `${jobId} must have an explicit skip-success branch`
-    );
-    assert.match(
-      jobBlock,
-      new RegExp(`needs\\.changes\\.outputs\\.${escapeRegExp(output)} != 'false'`),
-      `${jobId} must gate expensive steps internally`
-    );
+    assert.match(jobBlock, new RegExp(`needs\\.changes\\.outputs\\.${escapeRegExp(output)} == 'false'`), `${jobId} must have an explicit skip-success branch`);
+    assert.match(jobBlock, new RegExp(`needs\\.changes\\.outputs\\.${escapeRegExp(output)} != 'false'`), `${jobId} must gate expensive steps internally`);
   }
 });
 test("committed line endings are gated, not silently repaired", () => {
@@ -297,34 +247,17 @@ test(".gitattributes declares text=auto, never a bare text", () => {
     .split(/\r?\n/)
     .filter((line) => !line.trimStart().startsWith("#"))
     .filter((line) => /^\S+\s+text(\s|$)/.test(line));
-  assert.deepEqual(
-    bare,
-    [],
-    `.gitattributes must use 'text=auto', not a bare 'text': ${bare.join("; ")}`
-  );
-  assert.ok(
-    /^\*\s+text=auto\s+eol=lf$/m.test(source),
-    ".gitattributes must keep the default '* text=auto eol=lf' rule"
-  );
+  assert.deepEqual(bare, [], `.gitattributes must use 'text=auto', not a bare 'text': ${bare.join("; ")}`);
+  assert.ok(/^\*\s+text=auto\s+eol=lf$/m.test(source), ".gitattributes must keep the default '* text=auto eol=lf' rule");
 });
 test("the stuck-job watchdog never materializes the default branch", () => {
   const source = fs.readFileSync(path.join(WORKFLOW_DIR, "stuck-job-watchdog.yml"), "utf8");
   // Clone the state branch directly. Switching to it from a content-dirty default
   // branch caused 13 consecutive watchdog failures on 2026-07-29.
-  const clones = [...source.matchAll(/git(?:_auth)? clone [^\n]*/g)].map((match) =>
-    match[0].trim()
-  );
+  const clones = [...source.matchAll(/git(?:_auth)? clone [^\n]*/g)].map((match) => match[0].trim());
   assert.equal(clones.length, 1, `expected exactly one clone; found: ${clones.join(" | ")}`);
-  assert.match(
-    clones[0],
-    /--single-branch --branch "\$\{STATE_BRANCH\}"/,
-    "the clone must be scoped to the state branch"
-  );
-  assert.doesNotMatch(
-    source,
-    /git checkout -B/,
-    "switching between two populated trees is the failure mode being retired"
-  );
+  assert.match(clones[0], /--single-branch --branch "\$\{STATE_BRANCH\}"/, "the clone must be scoped to the state branch");
+  assert.doesNotMatch(source, /git checkout -B/, "switching between two populated trees is the failure mode being retired");
 });
 // prettier-ignore
 test("source marker scan is tracked-file scoped and cannot self-match workflow text", () => {
@@ -337,15 +270,9 @@ test("source marker scan is tracked-file scoped and cannot self-match workflow t
 test("script validators run once while script tests stay cross-platform", () => {
   const source = readWorkflow();
   const scriptTests = getJobBlock(source, "script-tests");
-  const runScriptTests = getStepBlock(
-    scriptTests,
-    "Run script tests and Unity editor heartbeat guards"
-  );
+  const runScriptTests = getStepBlock(scriptTests, "Run script tests and Unity editor heartbeat guards");
   const validators = getStepBlock(scriptTests, "Run validators");
-  assert.match(
-    scriptTests,
-    /os:\n          - ubuntu-latest\n          - macos-latest\n          - windows-latest/
-  );
+  assert.match(scriptTests, /os:\n          - ubuntu-latest\n          - macos-latest\n          - windows-latest/);
   assert.match(getStepBlock(scriptTests, "Setup .NET"), /matrix\.os == 'ubuntu-latest'/);
   assert.match(runScriptTests, /npm run test:all/);
   assert.doesNotMatch(runScriptTests, /node --test scripts\//);
@@ -357,9 +284,7 @@ test("issue-template maintenance provisions pinned uv before generation and retr
   const setup = steps.find((step) => /^astral-sh\/setup-uv@/.test(step.uses ?? ""));
   assert.match(setup?.uses ?? "", /^astral-sh\/setup-uv@[0-9a-f]{40}$/);
   assert.match(setup.with?.version ?? "", /^\d+\.\d+\.\d+$/);
-  const consumers = steps.filter((step) =>
-    /npm run update:issue-template-versions\b/.test(step.run ?? "")
-  );
+  const consumers = steps.filter((step) => /npm run update:issue-template-versions\b/.test(step.run ?? ""));
   assert.equal(consumers.length, 2);
   assert.ok(consumers.every((step) => steps.indexOf(setup) < steps.indexOf(step)));
 });
@@ -379,9 +304,7 @@ test("hosted release generation and repository validation provision pinned uv fi
     assert.match(install.uses, /^astral-sh\/setup-uv@[0-9a-f]{40}$/, job);
     assert.match(install.with?.version ?? "", /^\d+\.\d+\.\d+$/, job);
     for (const command of commands) {
-      const consumer = steps.find((step) =>
-        (step.run ?? "").split("\n").some((line) => line.trim() === `npm run ${command}`)
-      );
+      const consumer = steps.find((step) => (step.run ?? "").split("\n").some((line) => line.trim() === `npm run ${command}`));
       assert.ok(consumer, `${job} uses ${command}`);
       assert.ok(steps.indexOf(install) < steps.indexOf(consumer), `${job} installs uv before ${command}`);
       assert.equal(install.if, consumer.if, job);
@@ -390,18 +313,11 @@ test("hosted release generation and repository validation provision pinned uv fi
 });
 test("standalone static-check workflows are not reintroduced", () => {
   for (const workflow of CONSOLIDATED_WORKFLOWS) {
-    assert.equal(
-      fs.existsSync(path.join(WORKFLOW_DIR, workflow)),
-      false,
-      `${workflow} is consolidated into ci.yml; do not restore it as a separate required gate`
-    );
+    assert.equal(fs.existsSync(path.join(WORKFLOW_DIR, workflow)), false, `${workflow} is consolidated into ci.yml; do not restore it as a separate required gate`);
   }
 });
 test("copyable build-lock documentation follows the runner and App credential contract", () => {
-  for (const relativePath of [
-    "docs/ops/ci-and-github-settings.md",
-    "docs/ops/ambiguous-release-migration.md"
-  ]) {
+  for (const relativePath of ["docs/ops/ci-and-github-settings.md", "docs/ops/ambiguous-release-migration.md"]) {
     const source = fs.readFileSync(path.join(REPO_ROOT, relativePath), "utf8");
     const acquireExample = new RegExp(
       `uses: ${escapeRegExp(LOCK_ACTION_PREFIX)}acquire-build-lock@${LOCK_ACTION_SHA}${escapeRegExp(LOCK_ACTION_PIN.comment)}[\\s\\S]*?\`\`\``
@@ -418,17 +334,11 @@ test("copyable build-lock documentation follows the runner and App credential co
       assert.match(acquireExample[0], binding, relativePath);
     }
     assert.match(source, /`BUILD_LOCK_APP_ID`/, `${relativePath} must list the App ID secret`);
-    assert.match(
-      source,
-      /`BUILD_LOCK_APP_PRIVATE_KEY`/,
-      `${relativePath} must list the App key secret`
-    );
+    assert.match(source, /`BUILD_LOCK_APP_PRIVATE_KEY`/, `${relativePath} must list the App key secret`);
   }
 });
 test("dependabot never splits a build-lock bump from the copyable docs examples", () => {
-  const updates = YAML.parse(
-    fs.readFileSync(path.join(REPO_ROOT, ".github", "dependabot.yml"), "utf8")
-  ).updates;
+  const updates = YAML.parse(fs.readFileSync(path.join(REPO_ROOT, ".github", "dependabot.yml"), "utf8")).updates;
   const ignore = (updates.find((u) => u["package-ecosystem"] === "github-actions") || {}).ignore;
   assert.ok(Array.isArray(ignore), "dependabot.yml github-actions block must carry an ignore list");
   const patterns = ignore.map((entry) => entry["dependency-name"] || "");
@@ -436,13 +346,8 @@ test("dependabot never splits a build-lock bump from the copyable docs examples"
   const actions = ["acquire-build-lock", "check-unity-runner-availability", "release-build-lock", "require-current-pr-head", "return-unity-license", "classify-unity-cleanup-evidence", "require-confirmed-unity-cleanup"];
   for (const name of actions) {
     const dependency = `${LOCK_ACTION_PREFIX}${name}`;
-    const matched = patterns.some((pattern) =>
-      new RegExp(`^${escapeRegExp(pattern).replaceAll("\\*", ".*")}$`).test(dependency)
-    );
-    assert.ok(
-      matched,
-      `dependabot.yml must ignore ${dependency}; its pin is copied into docs/ops and automation cannot edit both files in one commit`
-    );
+    const matched = patterns.some((pattern) => new RegExp(`^${escapeRegExp(pattern).replaceAll("\\*", ".*")}$`).test(dependency));
+    assert.ok(matched, `dependabot.yml must ignore ${dependency}; its pin is copied into docs/ops and automation cannot edit both files in one commit`);
   }
 });
 // prettier-ignore
@@ -478,12 +383,14 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
     ];
     for (const contract of contracts) assert.match(preflight, contract, file);
     assert.doesNotMatch(preflight, /RUNNER_AUDIT_PAT|Soft pass|soft-pass|Require an online/i, file);
-    if (file === "runner-bootstrap.yml")
-      assert.doesNotMatch(preflight, /\n        run:|\.status|\$\{\{ inputs\.runner-label/);
+    if (file === "runner-bootstrap.yml") assert.doesNotMatch(preflight, /\n        run:|\.status|\$\{\{ inputs\.runner-label/);
   }
   for (const source of workflowSources) {
     assert.doesNotMatch(source, /\b(?:DAD|ELI)-MACHINE\b/i);
   }
+  const correctnessJob = getJobBlock(readWorkflow("unity-tests.yml"), "unity-tests", "unity-tests.yml");
+  const inspectCache = getStepBlock(correctnessJob, "Inspect retained correctness project caches");
+  assert.match(inspectCache, /github\.event_name == 'workflow_dispatch' && !inputs\.consumer_install_validation/);
   const runnerAudit = readWorkflow("runner-bootstrap.yml");
   const runnerAuditJob = getJobBlock(runnerAudit, "bootstrap", "runner-bootstrap.yml");
   assert.match(runnerAudit, /^name: Runner Audit \(Windows\)$/m);
@@ -491,13 +398,7 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
   assert.match(runnerAuditJob, /\n\s+DetectOnly = \$true\n/);
   assert.match(runnerAuditJob, /Join-Path \$env:RUNNER_TOOL_CACHE 'u6-v3'/);
   assert.doesNotMatch(runnerAuditJob, /\binputs\.detect-only\b/);
-  assert.match(
-    getStepBlock(
-      getJobBlock(runnerAudit, "pilot-contract-smoke", "runner-bootstrap.yml"),
-      "Validate isolated pilot mode"
-    ),
-    /License recovery cannot launch a player/
-  );
+  assert.match(getStepBlock(getJobBlock(runnerAudit, "pilot-contract-smoke", "runner-bootstrap.yml"), "Validate isolated pilot mode"), /License recovery cannot launch a player/);
   // prettier-ignore
   const hostPrereqAction = fs.readFileSync(path.join(WORKFLOW_DIR, "..", "actions", "assert-unity-host-prereqs", "action.yml"), "utf8");
   assert.doesNotMatch(hostPrereqAction, /^\s+auto-install:$/m);
@@ -515,24 +416,11 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
     const licensedCondition = `${file === "perf-numbers.yml" ? "success\\(\\) && " : ""}${file === "unity-tests.yml" ? "!cancelled\\(\\) && " : ""}${emptyAware ? "steps\\.compute\\.outputs\\.is-empty != 'true' && " : ""}steps\\.acquire_lock\\.outputs\\.acquired == 'true'${["pilot-contract-smoke", "native-sdk-floor"].includes(jobId) ? " && !inputs\\['perf-license-recovery'\\]" : ""}`;
     const job = getJobBlock(readWorkflow(file), jobId, file);
     const install = getStepBlock(job, "Install artifact tooling dependencies");
-    assert.match(
-      install,
-      /id: install_dependencies\n[\s\S]*shell: pwsh\n[\s\S]*\bnpm ci [^\n]*--ignore-scripts --no-audit --no-fund\n/
-    );
+    assert.match(install, /id: install_dependencies\n[\s\S]*shell: pwsh\n[\s\S]*\bnpm ci [^\n]*--ignore-scripts --no-audit --no-fund\n/);
     assert.doesNotMatch(install, /continue-on-error:|\n        if:/);
-    assert.ok(
-      job.indexOf("id: setup_node") < job.indexOf(install) &&
-        job.indexOf(install) < job.indexOf(acquire),
-      `${label}: install before acquiring a license`
-    );
-    for (const step of YAML.parse(job)[jobId].steps.filter(
-      (step) => step.uses === "./.github/actions/redact-unity-artifacts"
-    )) {
-      assert.match(
-        step.if,
-        /steps\.install_dependencies\.outcome == 'success'/,
-        `${label}: failed installs cannot authorize redaction or uploads`
-      );
+    assert.ok(job.indexOf("id: setup_node") < job.indexOf(install) && job.indexOf(install) < job.indexOf(acquire), `${label}: install before acquiring a license`);
+    for (const step of YAML.parse(job)[jobId].steps.filter((step) => step.uses === "./.github/actions/redact-unity-artifacts")) {
+      assert.match(step.if, /steps\.install_dependencies\.outcome == 'success'/, `${label}: failed installs cannot authorize redaction or uploads`);
     }
     // prettier-ignore
     assert.match(job, new RegExp(`\\n    timeout-minutes: ${jobTimeout ?? (file === "unity-tests.yml" ? 1140 : 900)}\\n`), `${label}: lifecycle budget`);
@@ -586,16 +474,8 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
     ];
     for (const [actual, contract, message] of contracts) assert.match(actual, contract, message);
 
-    assert.doesNotMatch(
-      validationStep,
-      /\n        if:/,
-      `${label}: the editor gate must keep GitHub's implicit success chain`
-    );
-    assert.doesNotMatch(
-      validationStep,
-      /\n        continue-on-error:/,
-      `${label}: the editor gate must propagate failure`
-    );
+    assert.doesNotMatch(validationStep, /\n        if:/, `${label}: the editor gate must keep GitHub's implicit success chain`);
+    assert.doesNotMatch(validationStep, /\n        continue-on-error:/, `${label}: the editor gate must propagate failure`);
     assert.doesNotMatch(returnStep, /continue-on-error:/);
 
     // prettier-ignore
@@ -605,18 +485,12 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
     assert.ok(gateIndex >= 0, `${label}: editor gate step must exist`);
     // prettier-ignore
     assert.ok(parsedSteps.slice(0, gateIndex).every((s) => /require-current-pr-head@/.test(s.uses || "") && s["timeout-minutes"] <= 2) && gateIndex <= 1 && parsedSteps.at(-1).name === "Require confirmed Unity cleanup", `${label}: bounded head guard and terminal cleanup gate`);
-    const consumers = UNITY_EDITOR_CONSUMERS.find(
-      ([candidateFile, candidateJobId]) => candidateFile === file && candidateJobId === jobId
-    );
+    const consumers = UNITY_EDITOR_CONSUMERS.find(([candidateFile, candidateJobId]) => candidateFile === file && candidateJobId === jobId);
     assert.ok(consumers, `${label}: the contract must declare its Unity-consuming steps`);
     for (const consumerId of consumers[2]) {
       const consumerIndex = parsedSteps.findIndex((step) => step.id === consumerId);
       assert.ok(consumerIndex > gateIndex, `${label}:${consumerId} must follow the editor gate`);
-      assert.equal(
-        parsedSteps[consumerIndex].env.UNITY_EDITOR_PATH,
-        editorPathBinding,
-        `${label}:${consumerId} must run the editor the gate validated`
-      );
+      assert.equal(parsedSteps[consumerIndex].env.UNITY_EDITOR_PATH, editorPathBinding, `${label}:${consumerId} must run the editor the gate validated`);
     }
 
     const acquireHolder = /holder-id-suffix: (.+)\n/.exec(acquireStep);
@@ -628,43 +502,27 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
     assert.equal(releaseHolder?.[1], acquireHolder?.[1], `${label} holder identity`);
     assert.equal(releaseRunner?.[1], acquireRunner?.[1], `${label} runner identity`);
 
-    assert.doesNotMatch(
-      job,
-      /\n    environment:/,
-      `${label} must not require environment approval`
-    );
+    assert.doesNotMatch(job, /\n    environment:/, `${label} must not require environment approval`);
     assert.doesNotMatch(job, /Delete private Unity cleanup evidence/, label);
   }
 });
 test("Unity scripts retain bounded return-at-start evidence", () => {
-  const sources = [
-    path.join("scripts", "unity", "run-ci-tests.ps1"),
-    path.join("scripts", "unity", "export-unitypackage.ps1")
-  ].map((file) => fs.readFileSync(path.join(REPO_ROOT, file), "utf8"));
+  const sources = [path.join("scripts", "unity", "run-ci-tests.ps1"), path.join("scripts", "unity", "export-unitypackage.ps1")].map((file) =>
+    fs.readFileSync(path.join(REPO_ROOT, file), "utf8")
+  );
   const source = sources.join("\n");
 
   assert.equal((source.match(/unity-return-preflight-/g) || []).length, 2);
   assert.equal((source.match(/Remove-Item -LiteralPath \$returnLogPath -Force/g) || []).length, 2);
-  assert.equal(
-    (source.match(/Add-Content -LiteralPath \$LogPath -Value "exit_return_rc=\$exitCode"/g) || [])
-      .length,
-    2
-  );
-  assert.doesNotMatch(
-    fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"),
-    /validate:unity-license-classifiers/
-  );
+  assert.equal((source.match(/Add-Content -LiteralPath \$LogPath -Value "exit_return_rc=\$exitCode"/g) || []).length, 2);
+  assert.doesNotMatch(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"), /validate:unity-license-classifiers/);
 });
 test("Unity CI defers every post-activation return to the central action", () => {
   for (const file of ["run-ci-tests.ps1", "export-unitypackage.ps1"]) {
     const source = fs.readFileSync(path.join(REPO_ROOT, "scripts", "unity", file), "utf8");
     assert.match(source, /\[ValidateSet\('Local', 'Central'\)\]/, file);
     assert.match(source, /\[string\]\$LicenseReturnOwner = 'Local'/, file);
-    assert.match(
-      source,
-      /if \(\$hasLicenseCreds -and \$LicenseReturnOwner -eq 'Local'\) \{\s+Invoke-UnityLicenseReturn/,
-      file
-    );
+    assert.match(source, /if \(\$hasLicenseCreds -and \$LicenseReturnOwner -eq 'Local'\) \{\s+Invoke-UnityLicenseReturn/, file);
   }
 });
 
@@ -801,10 +659,7 @@ test("release workflows pin App write scopes and denied-push diagnostics", () =>
     ["tag App scope", tag, /- name: Generate the auto-commit GitHub App token[\s\S]*\n          permission-contents: write\n/],
     ["tag diagnostics", tag, /- name: Create and push the annotated release tag[\s\S]*\n          push_status=\$\{PIPESTATUS\[0\]\}\n[\s\S]*release tag push failure[\s\S]*Manual fallback:/]
   ]) assert.match(source, pattern, name);
-  assert.match(
-    getStepBlock(getJobBlock(release, "verify-tag"), "Verify semver tag matches package.json"),
-    /if \[ "\$\{GITHUB_REF_TYPE\}" != "tag" \]; then[\s\S]*exit 1/
-  );
+  assert.match(getStepBlock(getJobBlock(release, "verify-tag"), "Verify semver tag matches package.json"), /if \[ "\$\{GITHUB_REF_TYPE\}" != "tag" \]; then[\s\S]*exit 1/);
   assert.doesNotMatch(prepare, /\.artifacts\/release-prepare/);
 });
 for (const [mode, expected] of Object.entries(CORRECTNESS_CATEGORY_FILTERS)) {

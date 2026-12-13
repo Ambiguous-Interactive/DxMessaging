@@ -208,12 +208,9 @@ unpack failure described in the next section), Windows Defender exclusions for t
 
 This path verifies a runner after an administrator has completed host-side maintenance. It never installs or repairs prerequisites, editors, or modules.
 
-1. (HARD-FAIL prerequisite) Take the OTHER runner offline first. Both self-hosted Windows runners share the labels `self-hosted, Windows, RAM-64GB`, so the scheduler picks either
-   machine; this workflow HARD-FAILS on wrong-target dispatch (exit 1, by design) to refuse auditing of an unintended machine. Offline the unwanted runner by opening **Settings ->
-   Actions -> Runners**, clicking the runner, and selecting **Remove runner** (or stop the runner service on the host with `Stop-Service actions.runner.*`), then bring it back
-   online after the audit completes.
 1. Open **Actions -> Runner Audit (Windows) -> Run workflow**.
-1. Pick `runner-label`: the name of the runner you want to audit (`DAD-MACHINE` or `ELI-MACHINE`).
+1. Leave `runner-label` blank to audit any eligible Windows runner. To audit a specific runner, enter its registered custom label. When inspecting or reclaiming test caches, enter
+   a label that matches the runner's registered name.
 1. Click **Run workflow**.
 1. Wait for the run to finish and confirm a green status. The run uploads a transcript artifact named `runner-bootstrap-<runner>-<run-id>-<attempt>`.
 1. Re-run the failed Unity job. Editor validation should pass.

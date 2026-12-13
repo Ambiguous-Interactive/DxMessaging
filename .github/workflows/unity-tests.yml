@@ -885,7 +885,7 @@ jobs:
       # cleanup gate to be the terminal steps.
       - name: Inspect retained correctness project caches
         if: >-
-          ${{ success() && github.event_name == 'workflow_dispatch' &&
+          ${{ success() && github.event_name == 'workflow_dispatch' && !inputs.consumer_install_validation &&
           steps.run_editmode.outcome == 'success' && steps.run_playmode.outcome == 'success' &&
           steps.run_standalone.outcome == 'success' }}
         timeout-minutes: 5
