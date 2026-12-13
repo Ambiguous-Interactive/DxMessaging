@@ -94,7 +94,7 @@ on:
         type: boolean
         default: false
       perf-license-recovery:
-        description: "Return the Unity license without activation or player work; classify cleanup and release the organization lock."
+        description: "Return the Unity license without activation or player work. Set runner-label to the runner name."
         required: false
         type: boolean
         default: false
@@ -898,7 +898,10 @@ jobs:
     needs:
       - runner-preflight
       - bootstrap
-    runs-on: [self-hosted, Windows, RAM-64GB, fast]
+    runs-on: >-
+      ${{ fromJSON(format('["self-hosted","Windows","RAM-64GB","fast"{0}]',
+      inputs.runner-label != '' && inputs.runner-label != 'fast' &&
+      format(',{0}', toJSON(inputs.runner-label)) || '')) }}
     timeout-minutes: 600
     steps:
       # The enrollment contract requires the central editor gate to be the first
@@ -922,6 +925,7 @@ jobs:
         env:
           DXM_PILOT_WORK_VECTOR: ${{ inputs['perf-pilot-work-vector'] }}
           DXM_PILOT_BATCH_ORDERS: ${{ inputs['perf-pilot-batch-orders'] }}
+          DXM_REQUESTED_RUNNER: ${{ inputs.runner-label }}
         run: |
           $vector = $env:DXM_PILOT_WORK_VECTOR
           $fixedOrders = 'ABBABAAB,BAABABBA,ABBABAAB,BAABABBA,ABBABAAB'
@@ -933,6 +937,9 @@ jobs:
           )
           if ($modes[3] -and ($modes[0] -or $modes[1] -or $modes[2])) {
             throw 'License recovery cannot launch a player.'
+          }
+          if ($modes[3] -and ([string]::IsNullOrWhiteSpace($env:DXM_REQUESTED_RUNNER) -or $env:DXM_REQUESTED_RUNNER -ine $env:RUNNER_NAME)) {
+            throw 'License recovery requires the requested runner to match the assigned runner.'
           }
           if (@($modes | Where-Object { $_ }).Count -ne 1) {
             throw 'Select exactly one pilot contract, scalar calibration, vector, or license recovery mode.'

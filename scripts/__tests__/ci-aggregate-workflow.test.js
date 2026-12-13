@@ -497,13 +497,13 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
   assert.match(runnerAuditJob, /\n\s+DetectOnly = \$true\n/);
   assert.match(runnerAuditJob, /Join-Path \$env:RUNNER_TOOL_CACHE 'u6-v3'/);
   assert.doesNotMatch(runnerAuditJob, /\binputs\.detect-only\b/);
-  assert.match(
-    getStepBlock(
-      getJobBlock(runnerAudit, "pilot-contract-smoke", "runner-bootstrap.yml"),
-      "Validate isolated pilot mode"
-    ),
-    /License recovery cannot launch a player/
-  );
+  const pilotJob = getJobBlock(runnerAudit, "pilot-contract-smoke", "runner-bootstrap.yml");
+  const pilotMode = getStepBlock(pilotJob, "Validate isolated pilot mode");
+  assert.match(pilotJob, /runs-on: >-\n[\s\S]*?toJSON\(inputs\.runner-label\)/);
+  assert.match(pilotMode, /License recovery cannot launch a player/);
+  assert.match(pilotMode, /DXM_REQUESTED_RUNNER: \$\{\{ inputs\.runner-label \}\}/);
+  assert.match(pilotMode, /if \(\$modes\[3\] -and \(\[string\]::IsNullOrWhiteSpace\(\$env:DXM_REQUESTED_RUNNER\) -or \$env:DXM_REQUESTED_RUNNER -ine \$env:RUNNER_NAME\)\)/);
+  assert.ok(pilotJob.indexOf(pilotMode) < pilotJob.indexOf("id: acquire_lock"));
   // prettier-ignore
   const hostPrereqAction = fs.readFileSync(path.join(WORKFLOW_DIR, "..", "actions", "assert-unity-host-prereqs", "action.yml"), "utf8");
   assert.doesNotMatch(hostPrereqAction, /^\s+auto-install:$/m);
