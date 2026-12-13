@@ -4,7 +4,7 @@ description: >-
   Editor needs to launch successfully (Microsoft Visual C++ 2010 SP1 and
   2015-2022 x64 Redistributables, Windows long-path support, Windows Defender
   exclusions, PowerShell 7, UCRT). Root cause: Unity.exe failed at startup with
-  -1073741515 / 0xC0000135 (STATUS_DLL_NOT_FOUND) on DAD-MACHINE because the
+  -1073741515 / 0xC0000135 (STATUS_DLL_NOT_FOUND) on a Windows runner because the
   VC++ redist was missing. GitHub-hosted windows-2022 ships the redist
   preinstalled; self-hosted runners do not. This action runs the bootstrap
   script with -DetectOnly. It never installs or repairs host software because

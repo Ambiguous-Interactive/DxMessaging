@@ -87,8 +87,7 @@ jobs:
           github.event.pull_request.head.repo.full_name == github.repository)
       }}
     # Both published matrix entries use isolated Standalone IL2CPP Release players.
-    # Pinned to ELI-MACHINE via the `fast` label (the only self-hosted Windows
-    # runner carrying it). Keep in sync with the preflight REQUIRED_LABELS.
+    # Select the performance capability label and match the registration preflight.
     runs-on: [self-hosted, Windows, RAM-64GB, fast]
     timeout-minutes: 900
     strategy:

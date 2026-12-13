@@ -155,6 +155,7 @@ class NightlyDispatcherTests(unittest.TestCase):
             ("duplicate", "schedule", "0 1 * * *", "current", "123\tin_progress", "", 0, []),
             ("tag performance cannot suppress publication", "schedule", "0 3 * * *", "current", "123\tcompleted", "tag-only", 0, ["perf-numbers.yml"]),
             ("complete evidence", "schedule", "0 1 * * *", "current", "123\tcompleted", "", 0, []),
+            ("inspection-only evidence", "schedule", "0 1 * * *", "current", "123\tcompleted", "inspect-only", 0, ["unity-tests.yml"]),
             ("consumer-only evidence", "schedule", "0 1 * * *", "current", "123\tcompleted", "incomplete", 0, ["unity-tests.yml"]),
             ("stale", "schedule", "0 1 * * *", "stale", "", "", 0, []),
             ("list failed", "schedule", "0 1 * * *", "current", "", "list", 1, []),
@@ -182,7 +183,16 @@ case "$*" in
   *contents/.github/unity-versions.json*) echo "$VERSIONS_BASE64" ;;
   *actions/runs/*/artifacts*)
     if [ "$FAILURE" = incomplete ]; then echo "unity-old-consumer-install"; else printf '%s\\n' "$COMPLETE_ARTIFACTS"; fi ;;
+  *actions/runs/*/jobs?*)
+    [ "$4" = --jq ] || exit 2
+    printf '%s\\n' "$RETIREMENT_JOBS_JSON" | jq -r "$5" ;;
   "workflow run "*)
+    case "$3:$*" in
+      unity-tests.yml:*" -f retire_previous_test_caches=true") ;;
+      perf-numbers.yml:*" -f "*) echo "Unexpected performance dispatch input: $*" >&2; exit 2 ;;
+      perf-numbers.yml:*) ;;
+      *) echo "Correctness dispatch must opt in to cache retirement: $*" >&2; exit 2 ;;
+    esac
     echo "$3" >> "$DISPATCH_LOG"
     [ "$FAILURE" != dispatch ] || exit 1 ;;
   *) echo "Unexpected gh invocation: $*" >&2; exit 2 ;;
@@ -194,6 +204,11 @@ esac
                 complete = [f"unity-{version}-{mode}" for version in versions for mode in ("editmode", "playmode", "standalone")]
                 complete += [f"perf-{versions[-1]}-standalone-{suite}" for suite in ("internal", "comparisons")]
                 env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], EVENT_NAME=event, EVENT_SCHEDULE=schedule, EXPECTED_SHA="a" * 40, DEFAULT_BRANCH="master", GITHUB_REPOSITORY="example/repo", LIVE_HEAD=head, EXISTING=existing, FAILURE=failure, DISPATCH_LOG=str(dispatch_log), VERSIONS_BASE64=base64.b64encode(json.dumps({"all": versions}).encode()).decode(), COMPLETE_ARTIFACTS="\n".join(complete))
+                env["RETIREMENT_JOBS_JSON"] = json.dumps({"jobs": [
+                    {"name": f"Unity {version} all modes", "conclusion": "success", "steps": [
+                        {"name": "Retire previous correctness project generations", "conclusion": "skipped" if failure == "inspect-only" else "success"},
+                    ]} for version in versions
+                ]})
                 result = subprocess.run(["bash", "-c", self.script], env=env, capture_output=True, text=True)
                 if expected == 0:
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

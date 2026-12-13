@@ -481,20 +481,30 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
     if (file === "runner-bootstrap.yml")
       assert.doesNotMatch(preflight, /\n        run:|\.status|\$\{\{ inputs\.runner-label/);
   }
+  for (const source of workflowSources) {
+    assert.doesNotMatch(source, /\b(?:DAD|ELI)-MACHINE\b/i);
+  }
+  const correctnessJob = getJobBlock(readWorkflow("unity-tests.yml"), "unity-tests", "unity-tests.yml");
+  const inspectCache = getStepBlock(correctnessJob, "Inspect retained correctness project caches");
+  assert.match(inspectCache, /github\.event_name == 'workflow_dispatch' && !inputs\.consumer_install_validation/);
   const runnerAudit = readWorkflow("runner-bootstrap.yml");
+  const packageAudit = getJobBlock(runnerAudit, "package-log-capture", "runner-bootstrap.yml");
+  const retainedPackageLogs = getStepBlock(packageAudit, "Capture retained Unity Package Manager diagnostics");
+  assert.match(retainedPackageLogs, /DXM_REQUESTED_RUNNER: \$\{\{ inputs\.runner-label \}\}/);
   const runnerAuditJob = getJobBlock(runnerAudit, "bootstrap", "runner-bootstrap.yml");
   assert.match(runnerAudit, /^name: Runner Audit \(Windows\)$/m);
   assert.doesNotMatch(runnerAudit, /^\s+detect-only:$/m);
   assert.match(runnerAuditJob, /\n\s+DetectOnly = \$true\n/);
   assert.match(runnerAuditJob, /Join-Path \$env:RUNNER_TOOL_CACHE 'u6-v3'/);
   assert.doesNotMatch(runnerAuditJob, /\binputs\.detect-only\b/);
-  assert.match(
-    getStepBlock(
-      getJobBlock(runnerAudit, "pilot-contract-smoke", "runner-bootstrap.yml"),
-      "Require ELI request and runner"
-    ),
-    /License recovery cannot launch a player/
-  );
+  const pilotJob = getJobBlock(runnerAudit, "pilot-contract-smoke", "runner-bootstrap.yml");
+  const pilotMode = getStepBlock(pilotJob, "Validate isolated pilot mode");
+  assert.match(pilotJob, /runs-on: >-\n[\s\S]*?toJSON\(inputs\.runner-label\)/);
+  assert.match(pilotMode, /License recovery cannot launch a player/);
+  assert.match(pilotMode, /DXM_REQUESTED_RUNNER: \$\{\{ inputs\.runner-label \}\}/);
+  assert.match(pilotMode, /if \(\$modes\[3\] -and \(\[string\]::IsNullOrWhiteSpace\(\$env:DXM_REQUESTED_RUNNER\) -or \$env:DXM_REQUESTED_RUNNER -ine \$env:RUNNER_NAME\)\)/);
+  assert.ok(pilotJob.indexOf(pilotMode) < pilotJob.indexOf("id: acquire_lock"));
+  assert.match(getStepBlock(pilotJob, "Resolve pinned performance CPU profile"), /if: \$\{\{ !inputs\['perf-license-recovery'\] \}\}/);
   // prettier-ignore
   const hostPrereqAction = fs.readFileSync(path.join(WORKFLOW_DIR, "..", "actions", "assert-unity-host-prereqs", "action.yml"), "utf8");
   assert.doesNotMatch(hostPrereqAction, /^\s+auto-install:$/m);

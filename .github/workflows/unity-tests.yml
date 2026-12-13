@@ -61,6 +61,10 @@ on:
         description: "Build a WebGL smoke player on 2021.3, 2022.3 and 6000.5"
         type: boolean
         default: false
+      retire_previous_test_caches:
+        description: "Retire older correctness caches after a successful default-branch run."
+        type: boolean
+        default: false
 
 concurrency:
   # The organization enrollment contract (build-lock #274) requires literal
@@ -883,8 +887,12 @@ jobs:
       # Cache maintenance stays before the central return because the
       # enrollment contract requires the return, classifier, release, and final
       # cleanup gate to be the terminal steps.
-      - name: Inspect retained correctness project caches on DAD
-        if: ${{ success() && runner.name == 'DAD-MACHINE' && github.event_name == 'workflow_dispatch' && !inputs.consumer_install_validation }}
+      - name: Inspect retained correctness project caches
+        if: >-
+          ${{ success() && github.event_name == 'workflow_dispatch' && !inputs.consumer_install_validation &&
+          !inputs.retire_previous_test_caches &&
+          steps.run_editmode.outcome == 'success' && steps.run_playmode.outcome == 'success' &&
+          steps.run_standalone.outcome == 'success' }}
         timeout-minutes: 5
         shell: pwsh
         run: |
@@ -893,14 +901,21 @@ jobs:
             -RetainedSourceSetKey $env:DXM_UNITY_SOURCE_SET_KEY `
             -UnityVersion '${{ matrix.unity-version }}'
 
-      - name: Retire previous correctness project generations on DAD
+      - name: Retire previous correctness project generations
         if: >-
-          ${{ success() && runner.name == 'DAD-MACHINE' &&
-          (github.event_name == 'pull_request' || github.event_name == 'push') &&
+          ${{ success() &&
+          (github.event_name == 'pull_request' || github.event_name == 'push' ||
+          (github.event_name == 'workflow_dispatch' && inputs.retire_previous_test_caches &&
+          github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch &&
+          github.ref_protected && !inputs.consumer_install_validation &&
+          !inputs.shipping_fidelity && !inputs.webgl_fidelity)) &&
           steps.run_editmode.outcome == 'success' && steps.run_playmode.outcome == 'success' &&
           steps.run_standalone.outcome == 'success' }}
         timeout-minutes: 5
         shell: pwsh
+        env:
+          DXM_RETIRE_TEST_CACHES: ${{ inputs.retire_previous_test_caches }}
+          DXM_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           ./scripts/unity/retire-test-project-caches.ps1 `
             -WorkspacePath $env:RUNNER_WORKSPACE `

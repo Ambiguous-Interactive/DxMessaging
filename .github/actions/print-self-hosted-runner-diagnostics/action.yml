@@ -175,7 +175,7 @@ runs:
     # This parent and the prerequisite composite are Windows-only by contract.
     # See scripts/unity/bootstrap-windows-runner.ps1 for the full prereq
     # list and remediation logic; this step exists because Unity.exe
-    # failed with STATUS_DLL_NOT_FOUND (0xC0000135) on DAD-MACHINE when
+    # failed with STATUS_DLL_NOT_FOUND (0xC0000135) on a Windows runner when
     # the VC++ redist was absent and ensure-editor.ps1 futilely retried
     # Unity installs (the missing DLL is on the OS, not in Unity).
     - name: Assert Unity host prerequisites
