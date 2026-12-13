@@ -481,6 +481,9 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
     if (file === "runner-bootstrap.yml")
       assert.doesNotMatch(preflight, /\n        run:|\.status|\$\{\{ inputs\.runner-label/);
   }
+  for (const source of workflowSources) {
+    assert.doesNotMatch(source, /\b(?:DAD|ELI)-MACHINE\b/i);
+  }
   const runnerAudit = readWorkflow("runner-bootstrap.yml");
   const runnerAuditJob = getJobBlock(runnerAudit, "bootstrap", "runner-bootstrap.yml");
   assert.match(runnerAudit, /^name: Runner Audit \(Windows\)$/m);
@@ -491,7 +494,7 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
   assert.match(
     getStepBlock(
       getJobBlock(runnerAudit, "pilot-contract-smoke", "runner-bootstrap.yml"),
-      "Require ELI request and runner"
+      "Validate isolated pilot mode"
     ),
     /License recovery cannot launch a player/
   );

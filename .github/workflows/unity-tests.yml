@@ -883,8 +883,11 @@ jobs:
       # Cache maintenance stays before the central return because the
       # enrollment contract requires the return, classifier, release, and final
       # cleanup gate to be the terminal steps.
-      - name: Inspect retained correctness project caches on DAD
-        if: ${{ success() && runner.name == 'DAD-MACHINE' && github.event_name == 'workflow_dispatch' && !inputs.consumer_install_validation }}
+      - name: Inspect retained correctness project caches
+        if: >-
+          ${{ success() && github.event_name == 'workflow_dispatch' &&
+          steps.run_editmode.outcome == 'success' && steps.run_playmode.outcome == 'success' &&
+          steps.run_standalone.outcome == 'success' }}
         timeout-minutes: 5
         shell: pwsh
         run: |
@@ -893,9 +896,9 @@ jobs:
             -RetainedSourceSetKey $env:DXM_UNITY_SOURCE_SET_KEY `
             -UnityVersion '${{ matrix.unity-version }}'
 
-      - name: Retire previous correctness project generations on DAD
+      - name: Retire previous correctness project generations
         if: >-
-          ${{ success() && runner.name == 'DAD-MACHINE' &&
+          ${{ success() &&
           (github.event_name == 'pull_request' || github.event_name == 'push') &&
           steps.run_editmode.outcome == 'success' && steps.run_playmode.outcome == 'success' &&
           steps.run_standalone.outcome == 'success' }}

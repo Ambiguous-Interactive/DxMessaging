@@ -5,22 +5,14 @@ name: Runner Audit (Windows)
 # runner's host prerequisites, exact Unity editors, and required modules.
 # The optional #510 probes record outcome-free host sensors, validate one
 # pilot IL2CPP comparison player's contract path, and calibrate the control
-# shim separately from the blinded pilot on ELI-MACHINE.
+# shim separately from the blinded pilot on a performance runner.
 # Audit modes only validate runner software. The optional disk recovery mode
 # reclaims retired, package-owned test Bee caches without loading Unity.
 # GitHub Actions does not install or repair runner software.
 # An administrator performs all installation and repair directly on the host,
 # then dispatches this audit to confirm the runner is ready.
 #
-# Targeting a SPECIFIC runner (HARD-FAIL on wrong target):
-#   * ELI-MACHINE alone carries the `fast` label, so ELI requests select it.
-#   * DAD-MACHINE shares the generic Windows labels. To guarantee a DAD audit,
-#     take ELI offline before dispatch and restore it afterward.
-#   * If the dispatch lands on the wrong runner the workflow HARD-FAILS with
-#     `::error::` and exit 1 (NOT a silent ::warning::). This is by design:
-#     a silent audit of the WRONG machine would be operator-fatal.
-#   * Long-term fix: add machine-name labels to runner agents so the
-#     `runs-on:` set can include the runner name itself.
+# An optional runner label can select a particular host or a capability.
 #
 # Windows PowerShell 5.1 is used because the audit must still report a missing
 # PowerShell 7 prerequisite.
@@ -29,11 +21,11 @@ on:
   workflow_dispatch:
     inputs:
       reclaim-retired-test-cache:
-        description: "Reclaim only retired, package-owned test Bee caches on DAD; no checkout or Unity."
+        description: "Reclaim only retired, package-owned test Bee caches; no checkout or Unity."
         type: boolean
         default: false
       inspect-test-cache:
-        description: "Measure owned correctness project storage on DAD without changing files or starting Unity."
+        description: "Measure owned correctness project storage without changing files or starting Unity."
         type: boolean
         default: false
       retained-test-cache-key:
@@ -45,19 +37,9 @@ on:
         type: boolean
         default: false
       runner-label:
-        description: >-
-          (HARD-FAIL on wrong target) Name of the runner you want to audit
-          (DAD-MACHINE or ELI-MACHINE). Both runners share the same label set,
-          so the scheduler may land on either machine. If it lands on the
-          WRONG one, this workflow FAILS FAST with exit 1 -- it does NOT
-          silently audit the unintended machine. Take the unwanted runner
-          offline (Settings -> Runners) BEFORE dispatching to guarantee
-          targeting.
-        required: true
-        type: choice
-        options:
-          - DAD-MACHINE
-          - ELI-MACHINE
+        description: "Optional Windows runner label. Cache recovery requires a label that matches the runner name."
+        type: string
+        default: ""
       perf-event-window-utc:
         description: "Collect only System clock/sleep/wake events: UTC start,end (ISO 8601 with Z)."
         required: false
@@ -77,12 +59,12 @@ on:
           - PlayMode
           - StandaloneRelease
       native-sdk-registry-probe:
-        description: "Verify one exact Burst archive download on ELI without Unity or cache changes."
+        description: "Verify one exact Burst archive download without Unity or cache changes."
         required: false
         type: boolean
         default: false
       native-sdk-upm-network-probe:
-        description: "Run installed UPM network diagnostics on ELI and retain reports without Unity."
+        description: "Run installed UPM network diagnostics and retain reports without Unity."
         required: false
         type: boolean
         default: false
@@ -92,12 +74,12 @@ on:
         type: string
         default: ""
       perf-host-characterization:
-        description: "Capture the outcome-free #510 performance-host sensor probe on ELI-MACHINE."
+        description: "Capture the outcome-free #510 performance-host sensor probe."
         required: false
         type: boolean
         default: false
       perf-host-load:
-        description: "Apply synthetic load to the selected ELI-MACHINE processors during the sensor probe."
+        description: "Apply synthetic load to the selected performance runner processors during the sensor probe."
         required: false
         type: boolean
         default: false
@@ -107,12 +89,12 @@ on:
         type: boolean
         default: false
       perf-pilot-contract-smoke:
-        description: "Build one pilot-only IL2CPP comparison player and run contract tests on ELI without throughput rows."
+        description: "Build one pilot-only IL2CPP comparison player and run contract tests without throughput rows."
         required: false
         type: boolean
         default: false
       perf-license-recovery:
-        description: "Return the Unity license on ELI without activation or player work; classify cleanup and release the organization lock."
+        description: "Return the Unity license without activation or player work; classify cleanup and release the organization lock."
         required: false
         type: boolean
         default: false
@@ -179,20 +161,20 @@ jobs:
     if: ${{ inputs['reclaim-retired-test-cache'] || inputs['inspect-test-cache'] }}
     needs:
       - runner-preflight
-    runs-on: [self-hosted, Windows, RAM-64GB]
+    runs-on: ${{ inputs.runner-label != '' && fromJSON(format('["self-hosted","Windows","RAM-64GB",{0}]', toJSON(inputs.runner-label))) || fromJSON('["self-hosted","Windows","RAM-64GB"]') }}
     timeout-minutes: 15
     steps:
       - name: Reclaim retired test Bee caches
         shell: pwsh
         env:
-          DXM_RETAINED_TEST_CACHE_KEY: ${{ inputs['retained-test-cache-key'] }}
           DXM_REQUESTED_RUNNER: ${{ inputs.runner-label }}
+          DXM_RETAINED_TEST_CACHE_KEY: ${{ inputs['retained-test-cache-key'] }}
           DXM_TEST_CACHE_INVENTORY_ONLY: ${{ inputs['inspect-test-cache'] }}
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
-          if ($env:DXM_REQUESTED_RUNNER -cne 'DAD-MACHINE' -or $env:RUNNER_NAME -cne 'DAD-MACHINE') {
-              throw 'This recovery requires DAD-MACHINE; no cache was changed on another runner.'
+          if ([string]::IsNullOrWhiteSpace($env:DXM_REQUESTED_RUNNER) -or $env:DXM_REQUESTED_RUNNER -ine $env:RUNNER_NAME) {
+              throw 'Set runner-label to the name of the runner whose cache you intend to access.'
           }
           if ($env:GITHUB_REPOSITORY -cne 'Ambiguous-Interactive/DxMessaging') {
               throw 'This recovery is restricted to the DxMessaging repository workspace.'
@@ -284,12 +266,16 @@ jobs:
     # F9: surface the mode (Audit vs Maintenance) in the job display name so
     # operators reading the Actions UI immediately see which mode this run is
     # without expanding the inputs.
-    name: Audit ${{ inputs.runner-label }}
+    name: Audit Windows runner
     needs:
       - runner-preflight
-    # ELI has a unique fast label; DAD still needs the identity guard because
-    # it has no unique label. The generic set remains available for DAD audits.
-    runs-on: ${{ inputs.runner-label == 'ELI-MACHINE' && fromJSON('["self-hosted","Windows","RAM-64GB","fast"]') || fromJSON('["self-hosted","Windows","RAM-64GB"]') }}
+    runs-on: >-
+      ${{ fromJSON(format('["self-hosted","Windows","RAM-64GB"{0}{1}]',
+      (inputs['perf-event-window-utc'] != '' || inputs['perf-host-characterization'] ||
+      inputs['perf-host-load'] || inputs['perf-host-monitor-smoke'] || inputs['perf-pilot-contract-smoke'] ||
+      inputs['perf-pilot-calibration-work'] != 'none' || inputs['perf-pilot-work-vector'] != '' ||
+      inputs['perf-license-recovery']) && inputs.runner-label != 'fast' && ',"fast"' || '',
+      inputs.runner-label != '' && format(',{0}', toJSON(inputs.runner-label)) || '')) }}
     # F13: inherit workflow-level permissions (contents: read, actions: read).
     # No job-level override -- the previous explicit block silently dropped
     # `actions: read` and shadowed the workflow-level intent.
@@ -310,45 +296,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Confirm runner identity (hard-fail on wrong target)
-        # F15: Windows PowerShell 5.1, NOT pwsh, so the audit can report a
-        # missing PowerShell 7 prerequisite.
+      - name: Record audit runner
         shell: powershell
-        env:
-          DXM_BOOTSTRAP_REQUESTED_RUNNER: ${{ inputs.runner-label }}
         run: |
-          Set-StrictMode -Version Latest
-          $ErrorActionPreference = 'Stop'
-          $actual = $env:RUNNER_NAME
-          $requested = $env:DXM_BOOTSTRAP_REQUESTED_RUNNER
-          Write-Host "Requested runner: $requested"
-          Write-Host "Actual runner:    $actual"
-          # F2: HARD-FAIL on mismatch. The previous ::warning:: would silently
-          # audit the wrong machine when the scheduler picked
-          # the runner the operator did NOT intend.
-          if (-not [string]::IsNullOrWhiteSpace($actual) -and -not [string]::IsNullOrWhiteSpace($requested)) {
-              if (-not [string]::Equals($actual, $requested, [System.StringComparison]::OrdinalIgnoreCase)) {
-                  Write-Host ("::error::Runner audit dispatched to '$actual' but operator requested '$requested'. Cancel this run, take '$actual' offline (Settings -> Runners or 'gh api -X POST " +
-                  "orgs/<org>/actions/runners/<id>/...'), then re-dispatch so the run lands on '$requested'. Alternatively, add machine-name labels to runner agents so 'runs-on:' can pin to a " +
-                  "specific runner.")
-                  if ($env:GITHUB_STEP_SUMMARY) {
-                      Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("## Runner Audit (FAILED: wrong target)`n`n- Requested runner: ``$requested```n- Actual runner: ``$actual```n- Action: " +
-                      "hard-fail; take ``$actual`` offline and re-dispatch.")
-                  }
-                  exit 1
-              }
-          }
-          # Surface to the step summary for the Actions UI.
-          $summary = @(
-              "## Runner Audit"
-              ""
-              "- Requested runner: ``$requested``"
-              "- Actual runner: ``$actual``"
-              "- Mode: ``validation-only``"
-          ) -join "`n"
-          if ($env:GITHUB_STEP_SUMMARY) {
-              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summary
-          }
+          Write-Host "Audit runner: $env:RUNNER_NAME"
 
       - name: Capture performance host event logs
         if: ${{ inputs['perf-event-window-utc'] != '' }}
@@ -377,12 +328,8 @@ jobs:
         shell: pwsh
         timeout-minutes: 6
         env:
-          DXM_REQUESTED_RUNNER: ${{ inputs.runner-label }}
           DXM_PERF_HOST_LOAD: ${{ inputs.perf-host-load }}
         run: |
-          if ($env:DXM_REQUESTED_RUNNER -cne 'ELI-MACHINE' -or $env:RUNNER_NAME -cne 'ELI-MACHINE') {
-              throw 'Performance host characterization is pinned to ELI-MACHINE.'
-          }
           $path = '.artifacts/runner-bootstrap/host-characterization.json'
           $profile = '.artifacts/runner-bootstrap/performance-cpu-profile.json'
           ./scripts/unity/resolve-performance-cpu-profile.ps1 -OutputJson $profile
@@ -397,9 +344,6 @@ jobs:
         shell: pwsh
         timeout-minutes: 3
         run: |
-          if ($env:RUNNER_NAME -cne 'ELI-MACHINE') {
-              throw 'Performance host sampler smoke test is pinned to ELI-MACHINE.'
-          }
           $root = '.artifacts/runner-bootstrap'
           $profile = Join-Path $root 'performance-cpu-profile.json'
           $output = Join-Path $root 'host-monitor-smoke.json'
@@ -554,18 +498,18 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: runner-bootstrap-${{ inputs.runner-label }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: runner-bootstrap-${{ runner.name }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: .artifacts/runner-bootstrap/**
           if-no-files-found: error
           retention-days: 30
 
   shipping-editor-runner-preflight:
-    name: Shipping Editor ELI registration preflight
+    name: Shipping Editor runner registration preflight
     if: ${{ github.event_name == 'workflow_dispatch' && inputs['shipping-editor-verification'] == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Require the registered ELI runner labels
+      - name: Require registered performance runner labels
         uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/check-unity-runner-availability@c70ccec88d6a204b8c6a51918a7b92125d9e5966 # v1.18.2
         with:
           reader-app-id: ${{ secrets.BUILD_LOCK_READER_APP_ID }}
@@ -573,7 +517,7 @@ jobs:
           required-label-sets: '[["self-hosted","Windows","RAM-64GB","fast"]]'
 
   shipping-editor-verification:
-    name: Unity 2021.3 shipping Editor and samples on ELI
+    name: Unity 2021.3 shipping Editor and samples
     if: ${{ github.event_name == 'workflow_dispatch' && inputs['shipping-editor-verification'] == true }}
     needs:
       - runner-preflight
@@ -595,16 +539,6 @@ jobs:
           diagnostics-path: unity-editor-check.json
           ci-managed-only: true
           require-healthy-existing: true
-
-      - name: Require ELI request and runner
-        timeout-minutes: 1
-        shell: pwsh
-        env:
-          DXM_REQUESTED_RUNNER: ${{ inputs.runner-label }}
-        run: |
-          if ($env:DXM_REQUESTED_RUNNER -cne 'ELI-MACHINE' -or $env:RUNNER_NAME -cne 'ELI-MACHINE') {
-              throw 'Shipping Editor verification requires the ELI-MACHINE request and runner.'
-          }
 
       - name: Enable Git long paths
         timeout-minutes: 2
@@ -818,7 +752,7 @@ jobs:
           reservation-id: ${{ steps.release_unity_lock.outputs.reservation-id }}
 
   package-log-capture:
-    name: Package diagnostics on ELI
+    name: Package diagnostics
     if: >-
       ${{ inputs['native-sdk-log-source'] != '' || inputs['native-sdk-registry-probe'] ||
       inputs['native-sdk-upm-network-probe'] }}
@@ -840,7 +774,6 @@ jobs:
         shell: pwsh
         timeout-minutes: 1
         env:
-          DXM_REQUESTED_RUNNER: ${{ inputs.runner-label }}
           DXM_LOG_SOURCE: ${{ inputs['native-sdk-log-source'] }}
           DXM_REGISTRY_PROBE: ${{ inputs['native-sdk-registry-probe'] }}
           DXM_NETWORK_PROBE: ${{ inputs['native-sdk-upm-network-probe'] }}
@@ -852,9 +785,6 @@ jobs:
             inputs['perf-pilot-work-vector'] != '' ||
             inputs['perf-pilot-batch-orders'] != 'ABBABAAB,BAABABBA,ABBABAAB,BAABABBA,ABBABAAB' }}
         run: |
-          if ($env:DXM_REQUESTED_RUNNER -cne 'ELI-MACHINE' -or $env:RUNNER_NAME -cne 'ELI-MACHINE') {
-            throw 'Package diagnostics require an ELI-MACHINE request and runner.'
-          }
           $logs = -not [string]::IsNullOrWhiteSpace($env:DXM_LOG_SOURCE)
           $download = $env:DXM_REGISTRY_PROBE -ceq 'true'
           $network = $env:DXM_NETWORK_PROBE -ceq 'true'
@@ -890,7 +820,6 @@ jobs:
         timeout-minutes: 2
         env:
           DXM_LOG_SOURCE: ${{ inputs['native-sdk-log-source'] }}
-          DXM_REQUESTED_RUNNER: ${{ inputs.runner-label }}
           DXM_OTHER_LOG_MODES: >-
             ${{ inputs['native-sdk-floor'] || inputs['perf-event-window-utc'] != '' ||
             inputs['perf-host-characterization'] || inputs['perf-host-load'] ||
@@ -899,9 +828,6 @@ jobs:
             inputs['perf-pilot-work-vector'] != '' ||
             inputs['perf-pilot-batch-orders'] != 'ABBABAAB,BAABABBA,ABBABAAB,BAABABBA,ABBABAAB' }}
         run: |
-          if ($env:DXM_REQUESTED_RUNNER -cne 'ELI-MACHINE' -or $env:RUNNER_NAME -cne 'ELI-MACHINE') {
-            throw 'Package log collection is pinned to ELI-MACHINE.'
-          }
           if ($env:DXM_OTHER_LOG_MODES -eq 'true') {
             throw 'Package log collection requires all other modes disabled.'
           }
@@ -949,13 +875,13 @@ jobs:
         if: ${{ always() && steps.redact_logs.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: runner-bootstrap-${{ inputs.runner-label }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: runner-bootstrap-${{ runner.name }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: .artifacts/runner-bootstrap/**
           if-no-files-found: error
           retention-days: 30
 
   pilot-contract-smoke:
-    name: Pilot IL2CPP contract, calibration, vector, or license recovery on ELI
+    name: Pilot IL2CPP contract, calibration, vector, or license recovery
     if: >-
       ${{ !inputs['native-sdk-upm-network-probe'] && !inputs['native-sdk-registry-probe'] && inputs['native-sdk-log-source'] == '' &&
       !inputs['native-sdk-floor'] && (inputs['perf-pilot-contract-smoke'] == true || inputs['perf-pilot-calibration-work'] != 'none' ||
@@ -983,16 +909,13 @@ jobs:
           ci-managed-only: true
           require-healthy-existing: true
 
-      - name: Require ELI request and runner
+      - name: Validate isolated pilot mode
         shell: pwsh
         timeout-minutes: 1
         env:
           DXM_PILOT_WORK_VECTOR: ${{ inputs['perf-pilot-work-vector'] }}
           DXM_PILOT_BATCH_ORDERS: ${{ inputs['perf-pilot-batch-orders'] }}
         run: |
-          if ('${{ inputs.runner-label }}' -cne 'ELI-MACHINE' -or $env:RUNNER_NAME -cne 'ELI-MACHINE') {
-            throw 'Pilot contract smoke requires an ELI-MACHINE request and the ELI-MACHINE runner.'
-          }
           $vector = $env:DXM_PILOT_WORK_VECTOR
           $fixedOrders = 'ABBABAAB,BAABABBA,ABBABAAB,BAABABBA,ABBABAAB'
           $modes = @(
@@ -1093,7 +1016,7 @@ jobs:
             $profile.cpuModel -notmatch 'i9-13900KF' -or
             $profile.affinityMask -cne '0xFFFF' -or
             $profile.priorityClass -cne 'Normal'
-          ) { throw 'Pilot contract smoke CPU profile does not match the pinned ELI selection.' }
+          ) { throw 'Pilot contract smoke CPU profile does not match the required CPU profile.' }
           "affinity-mask=$($profile.affinityMask)" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
 
       - name: Require MSVC C++ toolchain
@@ -1369,7 +1292,7 @@ jobs:
           reservation-id: ${{ steps.release_unity_lock.outputs.reservation-id }}
 
   native-sdk-floor:
-    name: Unity 2021.3 native SDK ${{ inputs['native-sdk-scope'] }} floor on ELI
+    name: Unity 2021.3 native SDK ${{ inputs['native-sdk-scope'] }} floor
     if: >-
       ${{ inputs['native-sdk-floor'] == true && inputs['native-sdk-log-source'] == '' &&
       !inputs['native-sdk-registry-probe'] && !inputs['native-sdk-upm-network-probe'] }}
@@ -1397,11 +1320,10 @@ jobs:
           ci-managed-only: true
           require-healthy-existing: true
 
-      - name: Require ELI request and isolated SDK floor mode
+      - name: Validate isolated SDK floor mode
         shell: pwsh
         timeout-minutes: 1
         env:
-          DXM_FLOOR_REQUEST: ${{ inputs.runner-label }}
           DXM_FLOOR_SCOPE: ${{ inputs['native-sdk-scope'] }}
           DXM_FLOOR_OTHER_MODES: >-
             ${{ inputs['perf-event-window-utc'] != '' || inputs['perf-host-characterization'] || inputs['perf-host-load'] ||
@@ -1409,9 +1331,6 @@ jobs:
             inputs['perf-pilot-calibration-work'] != 'none' || inputs['perf-pilot-work-vector'] != '' ||
             inputs['perf-pilot-batch-orders'] != 'ABBABAAB,BAABABBA,ABBABAAB,BAABABBA,ABBABAAB' }}
         run: |
-          if ($env:DXM_FLOOR_REQUEST -cne 'ELI-MACHINE' -or $env:RUNNER_NAME -cne 'ELI-MACHINE') {
-            throw 'Native SDK floor requires an ELI-MACHINE request and runner.'
-          }
           if ($env:DXM_FLOOR_OTHER_MODES -ceq 'true') {
             throw 'Native SDK floor cannot combine with other experiment modes.'
           }

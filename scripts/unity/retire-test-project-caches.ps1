@@ -9,9 +9,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $timer = [System.Diagnostics.Stopwatch]::StartNew()
-if ($env:RUNNER_NAME -cne 'DAD-MACHINE' -or $env:GITHUB_REPOSITORY -cne 'Ambiguous-Interactive/DxMessaging' -or
+if ([string]::IsNullOrWhiteSpace($env:RUNNER_NAME) -or $env:GITHUB_REPOSITORY -cne 'Ambiguous-Interactive/DxMessaging' -or
     -not ($env:GITHUB_EVENT_NAME -cin @('pull_request', 'push'))) {
-    throw 'Routine test-cache retirement requires a DAD correctness push or pull request; no cache was changed.'
+    throw 'Routine test-cache retirement requires a correctness push or pull request on a registered runner.'
 }
 if ($RetainedSourceSetKey -cne $env:DXM_UNITY_SOURCE_SET_KEY) {
     throw 'The retained key must match the workflow source-set key; no cache was changed.'

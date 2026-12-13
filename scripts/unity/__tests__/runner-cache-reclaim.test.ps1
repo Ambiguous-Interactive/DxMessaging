@@ -43,7 +43,7 @@ function Invoke-RestMethod {
 
 try {
     foreach ($inventoryOnly in @($false, $true)) {
-        $shapes = @('valid', 'wrong-runner', 'wrong-repository', 'invalid-key', 'unknown-key', 'redirected-child', 'redirected-parent')
+        $shapes = @('valid', 'wrong-runner', 'no-runner-request', 'wrong-repository', 'invalid-key', 'unknown-key', 'redirected-child', 'redirected-parent')
         if ($inventoryOnly) { $shapes += @('missing-current-marker', 'invalid-source-commit') }
         foreach ($shape in $shapes) {
             $workspace = Join-Path $scratch "$inventoryOnly-$shape"
@@ -64,14 +64,15 @@ try {
                 [IO.File]::WriteAllText((Join-Path $project 'Assets/sentinel'), 'input' + [Environment]::NewLine)
             }
             $env:RUNNER_WORKSPACE = $workspace
-            $env:RUNNER_NAME = 'DAD-MACHINE'
-            $env:DXM_REQUESTED_RUNNER = 'DAD-MACHINE'
+            $env:RUNNER_NAME = 'fixture-runner'
+            $env:DXM_REQUESTED_RUNNER = 'fixture-runner'
             $env:GITHUB_REPOSITORY = 'Ambiguous-Interactive/DxMessaging'
             $env:GITHUB_SHA = '0123456789012345678901234567890123456789'
             if ($shape -eq 'invalid-source-commit') { $env:GITHUB_SHA = 'not-a-commit' }
             $env:DXM_RETAINED_TEST_CACHE_KEY = 'a1b2c3d4'
             $env:DXM_TEST_CACHE_INVENTORY_ONLY = $inventoryOnly.ToString().ToLowerInvariant()
-            if ($shape -eq 'wrong-runner') { $env:RUNNER_NAME = 'ELI-MACHINE' }
+            if ($shape -eq 'wrong-runner') { $env:RUNNER_NAME = 'another-fixture-runner' }
+            if ($shape -eq 'no-runner-request') { $env:DXM_REQUESTED_RUNNER = ' ' }
             if ($shape -eq 'wrong-repository') { $env:GITHUB_REPOSITORY = 'other/repository' }
             if ($shape -eq 'invalid-key') { $env:DXM_RETAINED_TEST_CACHE_KEY = '../bad' }
             if ($shape -eq 'unknown-key') { $env:DXM_RETAINED_TEST_CACHE_KEY = 'a1b2c3d5' }
@@ -152,7 +153,7 @@ try {
     }
 
     $retirement = Join-Path $repo 'scripts/unity/retire-test-project-caches.ps1'
-    foreach ($shape in @('valid', 'push-event', 'trailing-paths', 'wrong-runner', 'wrong-repository', 'manual-event', 'invalid-key', 'unknown-key', 'wrong-known-key', 'missing-current-marker', 'wrong-current-marker', 'missing-current-mode', 'redirected-tree', 'redirected-current-marker', 'redirected-evidence', 'redirected-evidence-parent', 'overlapping-evidence', 'missing-evidence', 'unknown-old-entry', 'late-invalid-project')) {
+    foreach ($shape in @('valid', 'new-runner', 'push-event', 'trailing-paths', 'missing-runner', 'wrong-repository', 'manual-event', 'invalid-key', 'unknown-key', 'wrong-known-key', 'missing-current-marker', 'wrong-current-marker', 'missing-current-mode', 'redirected-tree', 'redirected-current-marker', 'redirected-evidence', 'redirected-evidence-parent', 'overlapping-evidence', 'missing-evidence', 'unknown-old-entry', 'late-invalid-project')) {
         $workspace = Join-Path $scratch "routine-$shape"
         $root = Join-Path $workspace 'dxm-u/t'
         $evidence = Join-Path $workspace 'repository/.artifacts'
@@ -183,12 +184,13 @@ try {
         [IO.File]::WriteAllText((Join-Path $unowned 'sentinel'), 'unowned' + [Environment]::NewLine)
         [IO.File]::WriteAllText((Join-Path $evidence 'retained.raw'), 'retained evidence' + [Environment]::NewLine)
         [IO.File]::WriteAllText((Join-Path $workspace 'dxm-c/2021.3.45f1/upm/sentinel'), 'shared package cache' + [Environment]::NewLine)
-        $env:RUNNER_NAME = 'DAD-MACHINE'
+        $env:RUNNER_NAME = 'fixture-runner'
         $env:GITHUB_REPOSITORY = 'Ambiguous-Interactive/DxMessaging'
         $env:GITHUB_EVENT_NAME = if ($shape -eq 'push-event') { 'push' } else { 'pull_request' }
         $retainedKey = 'a1b2c3d4'
         $env:DXM_UNITY_SOURCE_SET_KEY = 'a1b2c3d4'
-        if ($shape -eq 'wrong-runner') { $env:RUNNER_NAME = 'ELI-MACHINE' }
+        if ($shape -eq 'new-runner') { $env:RUNNER_NAME = 'another-fixture-runner' }
+        if ($shape -eq 'missing-runner') { $env:RUNNER_NAME = ' ' }
         if ($shape -eq 'wrong-repository') { $env:GITHUB_REPOSITORY = 'other/repository' }
         if ($shape -eq 'manual-event') { $env:GITHUB_EVENT_NAME = 'workflow_dispatch' }
         if ($shape -eq 'invalid-key') { $retainedKey = '../bad' }
@@ -224,7 +226,7 @@ try {
         foreach ($file in @(Get-ChildItem -LiteralPath $workspace -File -Recurse -Force)) {
             $before[$file.FullName] = @{ Hash = (Get-FixtureFileHash $file.FullName); Length = $file.Length }
         }
-        $positive = $shape -in @('valid', 'push-event', 'trailing-paths')
+        $positive = $shape -in @('valid', 'new-runner', 'push-event', 'trailing-paths')
         if ($shape -eq 'valid') {
             $baseline = @(& (Join-Path $repo 'scripts/unity/inspect-test-project-caches.ps1') -WorkspacePath $workspace -UnityVersion '2021.3.45f1' -RetainedSourceSetKey $retainedKey)
             $old = @($baseline | Where-Object { $_.StartsWith('DXM_TEST_CACHE_INVENTORY ') } | ForEach-Object { $_.Substring('DXM_TEST_CACHE_INVENTORY '.Length) | ConvertFrom-Json } | Where-Object { -not $_.retained -and $_.project -match '^2021\.3\.45f1-(editmode|playmode|standalone)-[0-9a-f]{8}$' })
