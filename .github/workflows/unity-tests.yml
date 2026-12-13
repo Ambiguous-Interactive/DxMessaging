@@ -41,10 +41,6 @@ on:
       - "requirements-brand.txt"
   workflow_dispatch:
     inputs:
-      retire_previous_test_caches:
-        description: "Retire older correctness caches after a successful default-branch run."
-        type: boolean
-        default: false
       shipping_fidelity:
         description: "Run the exhaustive stripped-player matrix"
         type: boolean
@@ -63,6 +59,10 @@ on:
         default: false
       webgl_fidelity:
         description: "Build a WebGL smoke player on 2021.3, 2022.3 and 6000.5"
+        type: boolean
+        default: false
+      retire_previous_test_caches:
+        description: "Retire older correctness caches after a successful default-branch run."
         type: boolean
         default: false
 
