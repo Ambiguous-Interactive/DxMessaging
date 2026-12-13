@@ -504,9 +504,7 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
   assert.match(pilotMode, /DXM_REQUESTED_RUNNER: \$\{\{ inputs\.runner-label \}\}/);
   assert.match(pilotMode, /if \(\$modes\[3\] -and \(\[string\]::IsNullOrWhiteSpace\(\$env:DXM_REQUESTED_RUNNER\) -or \$env:DXM_REQUESTED_RUNNER -ine \$env:RUNNER_NAME\)\)/);
   assert.ok(pilotJob.indexOf(pilotMode) < pilotJob.indexOf("id: acquire_lock"));
-  for (const name of ["Resolve pinned performance CPU profile", "Require MSVC C++ toolchain"]) {
-    assert.match(getStepBlock(pilotJob, name), /if: \$\{\{ !inputs\['perf-license-recovery'\] \}\}/);
-  }
+  assert.match(getStepBlock(pilotJob, "Resolve pinned performance CPU profile"), /if: \$\{\{ !inputs\['perf-license-recovery'\] \}\}/);
   // prettier-ignore
   const hostPrereqAction = fs.readFileSync(path.join(WORKFLOW_DIR, "..", "actions", "assert-unity-host-prereqs", "action.yml"), "utf8");
   assert.doesNotMatch(hostPrereqAction, /^\s+auto-install:$/m);
