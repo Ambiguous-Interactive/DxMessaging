@@ -155,6 +155,7 @@ class NightlyDispatcherTests(unittest.TestCase):
             ("duplicate", "schedule", "0 1 * * *", "current", "123\tin_progress", "", 0, []),
             ("tag performance cannot suppress publication", "schedule", "0 3 * * *", "current", "123\tcompleted", "tag-only", 0, ["perf-numbers.yml"]),
             ("complete evidence", "schedule", "0 1 * * *", "current", "123\tcompleted", "", 0, []),
+            ("inspection-only evidence", "schedule", "0 1 * * *", "current", "123\tcompleted", "inspect-only", 0, ["unity-tests.yml"]),
             ("consumer-only evidence", "schedule", "0 1 * * *", "current", "123\tcompleted", "incomplete", 0, ["unity-tests.yml"]),
             ("stale", "schedule", "0 1 * * *", "stale", "", "", 0, []),
             ("list failed", "schedule", "0 1 * * *", "current", "", "list", 1, []),
@@ -182,6 +183,8 @@ case "$*" in
   *contents/.github/unity-versions.json*) echo "$VERSIONS_BASE64" ;;
   *actions/runs/*/artifacts*)
     if [ "$FAILURE" = incomplete ]; then echo "unity-old-consumer-install"; else printf '%s\\n' "$COMPLETE_ARTIFACTS"; fi ;;
+  *actions/runs/*/jobs?*)
+    if [ "$FAILURE" != inspect-only ]; then printf '%s\\n' "$COMPLETE_RETIREMENTS"; fi ;;
   "workflow run "*)
     case "$3:$*" in
       unity-tests.yml:*" -f retire_previous_test_caches=true") ;;
@@ -200,6 +203,7 @@ esac
                 complete = [f"unity-{version}-{mode}" for version in versions for mode in ("editmode", "playmode", "standalone")]
                 complete += [f"perf-{versions[-1]}-standalone-{suite}" for suite in ("internal", "comparisons")]
                 env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], EVENT_NAME=event, EVENT_SCHEDULE=schedule, EXPECTED_SHA="a" * 40, DEFAULT_BRANCH="master", GITHUB_REPOSITORY="example/repo", LIVE_HEAD=head, EXISTING=existing, FAILURE=failure, DISPATCH_LOG=str(dispatch_log), VERSIONS_BASE64=base64.b64encode(json.dumps({"all": versions}).encode()).decode(), COMPLETE_ARTIFACTS="\n".join(complete))
+                env["COMPLETE_RETIREMENTS"] = "\n".join(f"Unity {version} all modes" for version in versions)
                 result = subprocess.run(["bash", "-c", self.script], env=env, capture_output=True, text=True)
                 if expected == 0:
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

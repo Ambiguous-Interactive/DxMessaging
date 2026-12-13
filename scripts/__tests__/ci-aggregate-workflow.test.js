@@ -488,6 +488,9 @@ test("every Unity lock window releases with explicit cleanup proof", () => {
   const inspectCache = getStepBlock(correctnessJob, "Inspect retained correctness project caches");
   assert.match(inspectCache, /github\.event_name == 'workflow_dispatch' && !inputs\.consumer_install_validation/);
   const runnerAudit = readWorkflow("runner-bootstrap.yml");
+  const packageAudit = getJobBlock(runnerAudit, "package-log-capture", "runner-bootstrap.yml");
+  const retainedPackageLogs = getStepBlock(packageAudit, "Capture retained Unity Package Manager diagnostics");
+  assert.match(retainedPackageLogs, /DXM_REQUESTED_RUNNER: \$\{\{ inputs\.runner-label \}\}/);
   const runnerAuditJob = getJobBlock(runnerAudit, "bootstrap", "runner-bootstrap.yml");
   assert.match(runnerAudit, /^name: Runner Audit \(Windows\)$/m);
   assert.doesNotMatch(runnerAudit, /^\s+detect-only:$/m);

@@ -85,6 +85,14 @@ jobs:
                     printf '%s\n' "${artifacts}" | grep -Fx "unity-${version}-${mode}" >/dev/null || complete=false
                   done
                 done <<< "${versions}"
+                if [ "${complete}" = true ]; then
+                  retired_jobs="$(gh api --paginate \
+                    "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
+                    --jq '.jobs[] | select(.conclusion == "success" and any(.steps[]?; .name == "Retire previous correctness project generations" and .conclusion == "success")) | .name')"
+                  while IFS= read -r version; do
+                    printf '%s\n' "${retired_jobs}" | grep -Fx "Unity ${version} all modes" >/dev/null || complete=false
+                  done <<< "${versions}"
+                fi
               else
                 version="$(printf '%s\n' "${versions}" | tail -n 1)"
                 for suite in internal comparisons; do
