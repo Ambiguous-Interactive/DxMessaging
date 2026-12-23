@@ -30,7 +30,7 @@ organization-level lock. Every Unity-credential-using job validates Unity licens
   uses: ./.github/actions/validate-unity-license
 
 - name: Acquire organization Unity lock
-  uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/acquire-build-lock@c70ccec88d6a204b8c6a51918a7b92125d9e5966 # v1.18.2
+  uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/acquire-build-lock@5f9cab6878b0ada700e1913db566cc8447c88761 # v1.18.3
   with:
     lock-name: wallstop-organization-builds
     require-resource-lifecycle: "true"
