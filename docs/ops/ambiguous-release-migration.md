@@ -71,7 +71,7 @@ serial has two activation seats and no server-side reclaim, so cross-repository 
     uses: ./.github/actions/validate-unity-license
 
   - name: Acquire organization Unity lock
-    uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/acquire-build-lock@5f9cab6878b0ada700e1913db566cc8447c88761 # v1.18.3
+    uses: Ambiguous-Interactive/ambiguous-organization-build-lock/.github/actions/acquire-build-lock@607205243614ef36af5d21922af569f108ebac71 # v1.19.0
     with:
       lock-name: wallstop-organization-builds
       require-resource-lifecycle: "true"
