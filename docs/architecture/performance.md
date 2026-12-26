@@ -44,7 +44,7 @@ breakdown and runner details. Do not edit it by hand.
 <!-- Do not edit by hand. Rewritten by scripts/unity/render-perf-doc.js from
      the latest Unity version's benchmark run. See perf-numbers.yml. -->
 
-Latest CI benchmark run: Unity 6000.6.0f1, commit `582d61afccbbfc73e3e041fe8cb315e0aeeff31f`.
+Latest CI benchmark run: Unity 6000.6.0f1, commit `356e86bdfde6522b47503782e3c74af6e8ef6026`.
 
 Runner: 13th Gen Intel(R) Core(TM) i9-13900KF; execution profile highest-efficiency-class-affinity-normal-v1; maximum EfficiencyClass 1; affinity 0xFFFF; priority Normal, 24C/32T @
 3000MHz; 64GB DDR5@5200; NVIDIA GeForce RTX 3060; Microsoft Windows 11 Pro N (10.0.26300)
@@ -56,29 +56,29 @@ contract and marks the count unmeasured. The MessagePipe percentages use matchin
 
 | Scenario                              | DxMessaging rate | Time / operation | GC allocation evidence                | Share of MessagePipe rate |
 | ------------------------------------- | ---------------- | ---------------- | ------------------------------------- | ------------------------- |
-| Global -> 1 subscriber                | 47.15 M ops/sec  | 21.21 ns/op      | 0 per emit contract; count unmeasured | 37.0%                     |
-| Global -> 16 subscribers              | 23.19 M ops/sec  | 43.12 ns/op      | 0 per emit contract; count unmeasured | 101.6%                    |
-| Keyed/targeted -> 1 of many           | 15.63 M ops/sec  | 64.00 ns/op      | 0 per emit contract; count unmeasured | 120.2%                    |
-| Priority-ordered dispatch             | 38.14 M ops/sec  | 26.22 ns/op      | 0 per emit contract; count unmeasured | N/A                       |
-| Filtered/intercepted dispatch         | 37.88 M ops/sec  | 26.40 ns/op      | 0 per emit contract; count unmeasured | 40.7%                     |
-| Post-processing dispatch              | 33.66 M ops/sec  | 29.71 ns/op      | 0 per emit contract; count unmeasured | 31.7%                     |
-| Intercepted + post-processed dispatch | 30.83 M ops/sec  | 32.43 ns/op      | 0 per emit contract; count unmeasured | 36.5%                     |
-| Subscribe/unsubscribe churn           | 1.24 M ops/sec   | 806.71 ns/op     | Allocates; count unmeasured           | 52.6%                     |
-| Struct message (no boxing)            | 37.15 M ops/sec  | 26.92 ns/op      | 0 per emit contract; count unmeasured | 26.8%                     |
+| Global -> 1 subscriber                | 45.15 M ops/sec  | 22.15 ns/op      | 0 per emit contract; count unmeasured | 34.5%                     |
+| Global -> 16 subscribers              | 24.28 M ops/sec  | 41.18 ns/op      | 0 per emit contract; count unmeasured | 102.4%                    |
+| Keyed/targeted -> 1 of many           | 15.79 M ops/sec  | 63.33 ns/op      | 0 per emit contract; count unmeasured | 119.1%                    |
+| Priority-ordered dispatch             | 38.44 M ops/sec  | 26.01 ns/op      | 0 per emit contract; count unmeasured | N/A                       |
+| Filtered/intercepted dispatch         | 37.72 M ops/sec  | 26.51 ns/op      | 0 per emit contract; count unmeasured | 40.5%                     |
+| Post-processing dispatch              | 33.88 M ops/sec  | 29.51 ns/op      | 0 per emit contract; count unmeasured | 31.6%                     |
+| Intercepted + post-processed dispatch | 32.12 M ops/sec  | 31.13 ns/op      | 0 per emit contract; count unmeasured | 37.9%                     |
+| Subscribe/unsubscribe churn           | 1.25 M ops/sec   | 800.85 ns/op     | Allocates; count unmeasured           | 51.9%                     |
+| Struct message (no boxing)            | 46.78 M ops/sec  | 21.38 ns/op      | 0 per emit contract; count unmeasured | 33.7%                     |
 
 ### Library comparison - throughput (Standalone (IL2CPP))
 
 | Technology               | Global -> 1 subscriber | Global -> 16 subscribers | Keyed/targeted -> 1 of many | Priority-ordered dispatch | Filtered/intercepted dispatch | Post-processing dispatch | Intercepted + post-processed dispatch | Subscribe/unsubscribe churn | Struct message (no boxing) |
 | ------------------------ | ---------------------- | ------------------------ | --------------------------- | ------------------------- | ----------------------------- | ------------------------ | ------------------------------------- | --------------------------- | -------------------------- |
-| DxMessaging              | 47.15 M ops/sec        | 23.19 M ops/sec          | 15.63 M ops/sec             | **38.14 M ops/sec**       | 37.88 M ops/sec               | 33.66 M ops/sec          | 30.83 M ops/sec                       | 1.24 M ops/sec              | 37.15 M ops/sec            |
-| MessagePipe              | 127.44 M ops/sec       | 22.82 M ops/sec          | 13.00 M ops/sec             | N/A                       | **93.07 M ops/sec**           | **106.25 M ops/sec**     | **84.46 M ops/sec**                   | 2.36 M ops/sec              | 138.40 M ops/sec           |
-| UniRx MessageBroker      | 6.05 M ops/sec         | 3.35 M ops/sec           | N/A                         | N/A                       | 5.67 M ops/sec                | N/A                      | N/A                                   | 0.99 M ops/sec              | 5.99 M ops/sec             |
-| Zenject SignalBus        | 3.06 M ops/sec         | 1.71 M ops/sec           | 2.78 M ops/sec              | N/A                       | N/A                           | N/A                      | N/A                                   | 1.80 M ops/sec              | 2.97 M ops/sec             |
-| Unity Atoms              | 309.43 M ops/sec       | 63.95 M ops/sec          | **310.84 M ops/sec**        | N/A                       | N/A                           | N/A                      | N/A                                   | 16.08 M ops/sec             | 297.08 M ops/sec           |
-| ScriptableObject channel | 225.75 M ops/sec       | 33.44 M ops/sec          | 285.11 M ops/sec            | N/A                       | N/A                           | N/A                      | N/A                                   | **42.40 M ops/sec**         | 248.04 M ops/sec           |
-| UnityEvent               | 130.17 M ops/sec       | 15.63 M ops/sec          | 150.25 M ops/sec            | N/A                       | N/A                           | N/A                      | N/A                                   | 4.17 M ops/sec              | 147.48 M ops/sec           |
-| C# event                 | **481.40 M ops/sec**   | **69.76 M ops/sec**      | 96.89 M ops/sec             | N/A                       | N/A                           | N/A                      | N/A                                   | 16.24 M ops/sec             | **502.78 M ops/sec**       |
-| Unity SendMessage        | N/A                    | N/A                      | 8.73 M ops/sec              | N/A                       | N/A                           | N/A                      | N/A                                   | N/A                         | N/A                        |
+| DxMessaging              | 45.15 M ops/sec        | 24.28 M ops/sec          | 15.79 M ops/sec             | **38.44 M ops/sec**       | 37.72 M ops/sec               | 33.88 M ops/sec          | 32.12 M ops/sec                       | 1.25 M ops/sec              | 46.78 M ops/sec            |
+| MessagePipe              | 130.94 M ops/sec       | 23.71 M ops/sec          | 13.25 M ops/sec             | N/A                       | **93.04 M ops/sec**           | **107.30 M ops/sec**     | **84.69 M ops/sec**                   | 2.41 M ops/sec              | 138.84 M ops/sec           |
+| UniRx MessageBroker      | 6.11 M ops/sec         | 3.39 M ops/sec           | N/A                         | N/A                       | 5.76 M ops/sec                | N/A                      | N/A                                   | 0.97 M ops/sec              | 6.09 M ops/sec             |
+| Zenject SignalBus        | 3.12 M ops/sec         | 1.73 M ops/sec           | 2.80 M ops/sec              | N/A                       | N/A                           | N/A                      | N/A                                   | 1.75 M ops/sec              | 3.05 M ops/sec             |
+| Unity Atoms              | 312.64 M ops/sec       | 64.79 M ops/sec          | **313.44 M ops/sec**        | N/A                       | N/A                           | N/A                      | N/A                                   | 16.53 M ops/sec             | 314.53 M ops/sec           |
+| ScriptableObject channel | 225.49 M ops/sec       | 34.19 M ops/sec          | 299.33 M ops/sec            | N/A                       | N/A                           | N/A                      | N/A                                   | **44.16 M ops/sec**         | 247.43 M ops/sec           |
+| UnityEvent               | 132.27 M ops/sec       | 15.91 M ops/sec          | 152.53 M ops/sec            | N/A                       | N/A                           | N/A                      | N/A                                   | 4.15 M ops/sec              | 147.29 M ops/sec           |
+| C# event                 | **488.74 M ops/sec**   | **70.27 M ops/sec**      | 96.91 M ops/sec             | N/A                       | N/A                           | N/A                      | N/A                                   | 16.04 M ops/sec             | **516.04 M ops/sec**       |
+| Unity SendMessage        | N/A                    | N/A                      | 8.63 M ops/sec              | N/A                       | N/A                           | N/A                      | N/A                                   | N/A                         | N/A                        |
 
 ### Dispatch throughput - Standalone (IL2CPP)
 
@@ -86,47 +86,47 @@ Platform: Standalone IL2CPP x64 Release (WindowsPlayer; Unity 6000.6.0f1).
 
 | Scenario                                                       | Throughput / Wall clock |
 | -------------------------------------------------------------- | ----------------------- |
-| Empty Bus Dispatch                                             | 50.55 M emits/sec       |
-| Untargeted Flood (One Handler)                                 | 46.68 M emits/sec       |
-| Untargeted Flood (One Direct Handler)                          | 40.79 M emits/sec       |
-| Untargeted Flood (Two Handlers, One Priority)                  | 44.86 M emits/sec       |
-| Untargeted Flood (Three Handlers, One Priority)                | 41.68 M emits/sec       |
-| Untargeted Flood (Four Handlers, One Priority)                 | 40.86 M emits/sec       |
-| Untargeted Flood (Four Handlers, Four Priorities)              | 40.91 M emits/sec       |
-| Untargeted Flood (Sixteen Handlers, One Priority)              | 21.48 M emits/sec       |
-| Untargeted Flood (One Inactive Handler)                        | 50.33 M emits/sec       |
-| Untargeted First Dispatch (Cold, Distinct Types)               | 0.175 ms                |
-| Targeted Flood (No Matching Target)                            | 18.63 M emits/sec       |
-| Targeted Flood (One Listener)                                  | 16.03 M emits/sec       |
-| Targeted Flood (Sixteen Listeners)                             | 11.41 M emits/sec       |
-| Targeted First Dispatch (Cold, Distinct Types)                 | 0.185 ms                |
-| Broadcast Flood (One Handler)                                  | 32.84 M emits/sec       |
-| Broadcast First Dispatch (Cold, Distinct Types)                | 0.179 ms                |
-| Targeted Post Route (Stable)                                   | 28.01 M emits/sec       |
-| Targeted Post Route (Rewritten, Empty Final Route)             | 24.53 M emits/sec       |
-| Targeted Post Route (Rewritten, Populated Final Route)         | 17.83 M emits/sec       |
-| Broadcast Post Route (Stable)                                  | 28.19 M emits/sec       |
-| Broadcast Post Route (Rewritten, Empty Final Route)            | 26.01 M emits/sec       |
-| Broadcast Post Route (Rewritten, Populated Final Route)        | 18.46 M emits/sec       |
-| Interceptor Heavy (Four Interceptors)                          | 37.30 M emits/sec       |
-| Post-Processing Heavy (Four Post-Processors)                   | 29.15 M emits/sec       |
-| Message Bus Construction (1000)                                | 28.470 ms               |
-| Registration Token Construction (1000, Prebuilt Handler + Bus) | 0.057 ms                |
-| Registration Flood (1000 Types, Cold Bus)                      | 563.841 ms              |
-| Registration Flood (1000 Types, Warm JIT)                      | 3.607 ms                |
-| Untargeted Registration (Marginal, 1000 Same-Type)             | 0.505 ms                |
-| Targeted Registration (Marginal, 1000 Same-Type)               | 0.586 ms                |
-| Broadcast Registration (Marginal, 1000 Same-Type)              | 0.604 ms                |
-| Deregistration Flood (1000 Types, Cold)                        | 1.995 ms                |
-| Deregistration Flood (1000 Types, Warm JIT)                    | 2.147 ms                |
-| Registration Attribution (Direct Bus, 131072)                  | 27.701 ms               |
-| Registration Attribution (Direct Handler, 131072)              | 59.460 ms               |
-| Registration Attribution (Token Stage, 131072)                 | 10.161 ms               |
-| Registration Attribution (Token Active, 131072)                | 90.643 ms               |
-| Deregistration Attribution (Direct Bus, 131072)                | 7.091 ms                |
-| Deregistration Attribution (Direct Handler, 131072)            | 23.571 ms               |
-| Deregistration Attribution (Token Remove, 131072)              | 29.987 ms               |
-| Deregistration Attribution (Token Disable, 131072)             | 33.478 ms               |
+| Empty Bus Dispatch                                             | 49.44 M emits/sec       |
+| Untargeted Flood (One Handler)                                 | 43.20 M emits/sec       |
+| Untargeted Flood (One Direct Handler)                          | 47.73 M emits/sec       |
+| Untargeted Flood (Two Handlers, One Priority)                  | 44.59 M emits/sec       |
+| Untargeted Flood (Three Handlers, One Priority)                | 42.05 M emits/sec       |
+| Untargeted Flood (Four Handlers, One Priority)                 | 40.08 M emits/sec       |
+| Untargeted Flood (Four Handlers, Four Priorities)              | 40.38 M emits/sec       |
+| Untargeted Flood (Sixteen Handlers, One Priority)              | 20.96 M emits/sec       |
+| Untargeted Flood (One Inactive Handler)                        | 46.33 M emits/sec       |
+| Untargeted First Dispatch (Cold, Distinct Types)               | 0.174 ms                |
+| Targeted Flood (No Matching Target)                            | 18.39 M emits/sec       |
+| Targeted Flood (One Listener)                                  | 16.04 M emits/sec       |
+| Targeted Flood (Sixteen Listeners)                             | 11.63 M emits/sec       |
+| Targeted First Dispatch (Cold, Distinct Types)                 | 0.181 ms                |
+| Broadcast Flood (One Handler)                                  | 32.45 M emits/sec       |
+| Broadcast First Dispatch (Cold, Distinct Types)                | 0.177 ms                |
+| Targeted Post Route (Stable)                                   | 28.07 M emits/sec       |
+| Targeted Post Route (Rewritten, Empty Final Route)             | 24.39 M emits/sec       |
+| Targeted Post Route (Rewritten, Populated Final Route)         | 18.15 M emits/sec       |
+| Broadcast Post Route (Stable)                                  | 27.45 M emits/sec       |
+| Broadcast Post Route (Rewritten, Empty Final Route)            | 25.63 M emits/sec       |
+| Broadcast Post Route (Rewritten, Populated Final Route)        | 18.00 M emits/sec       |
+| Interceptor Heavy (Four Interceptors)                          | 36.59 M emits/sec       |
+| Post-Processing Heavy (Four Post-Processors)                   | 29.10 M emits/sec       |
+| Message Bus Construction (1000)                                | 29.957 ms               |
+| Registration Token Construction (1000, Prebuilt Handler + Bus) | 0.064 ms                |
+| Registration Flood (1000 Types, Cold Bus)                      | 560.998 ms              |
+| Registration Flood (1000 Types, Warm JIT)                      | 3.801 ms                |
+| Untargeted Registration (Marginal, 1000 Same-Type)             | 0.541 ms                |
+| Targeted Registration (Marginal, 1000 Same-Type)               | 0.588 ms                |
+| Broadcast Registration (Marginal, 1000 Same-Type)              | 0.578 ms                |
+| Deregistration Flood (1000 Types, Cold)                        | 2.827 ms                |
+| Deregistration Flood (1000 Types, Warm JIT)                    | 2.038 ms                |
+| Registration Attribution (Direct Bus, 131072)                  | 27.710 ms               |
+| Registration Attribution (Direct Handler, 131072)              | 59.500 ms               |
+| Registration Attribution (Token Stage, 131072)                 | 9.926 ms                |
+| Registration Attribution (Token Active, 131072)                | 92.571 ms               |
+| Deregistration Attribution (Direct Bus, 131072)                | 7.055 ms                |
+| Deregistration Attribution (Direct Handler, 131072)            | 24.152 ms               |
+| Deregistration Attribution (Token Remove, 131072)              | 30.146 ms               |
+| Deregistration Attribution (Token Disable, 131072)             | 35.764 ms               |
 
 <!-- AUTOGENERATED:DISPATCH-THROUGHPUT END -->
 
