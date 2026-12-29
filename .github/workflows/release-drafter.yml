@@ -30,7 +30,7 @@ jobs:
       - name: Setup Node.js
         # The shared changelog extractor (scripts/release/release-notes.js) runs
         # under Node; pin it instead of the runner's ambient version.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.13.1"
 
@@ -80,7 +80,7 @@ jobs:
       # continue-on-error, so a second failure fails the job. continue-on-error on the first attempt
       # keeps its real result observable via steps.<id>.outcome while letting the retry proceed.
       - name: Run Release Drafter
-        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
         id: release_drafter
         continue-on-error: true
         with:
@@ -94,7 +94,7 @@ jobs:
 
       - name: Run Release Drafter (retry)
         if: steps.release_drafter.outcome == 'failure'
-        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
         id: release_drafter_retry
         with:
           config-name: release-drafter.yml
